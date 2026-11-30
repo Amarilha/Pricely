@@ -65,7 +65,6 @@ export function RegistrationForm() {
         status: "active"
       })
 
-      console.log("Usuário cadastrado com sucesso:", userCredential.user)
       
       // Redirecionar para o dashboard após o cadastro
       window.location.href = "/dashboard/calculadora"
@@ -178,17 +177,16 @@ export function RegistrationForm() {
               try {
                 setIsLoading(true);
                 setError(null);
-                console.log("Iniciando login com Google...");
                 
                 // Faz o login com Google
                 const result = await authGoogle();
                 
-                if (result?.user) {
+                if (result) {
                   // Salva os dados do usuário no Firestore
-                  await setDoc(doc(db, "users", result.user.uid), {
-                    email: result.user.email,
-                    name: result.user.displayName || "Usuário Google",
-                    photoURL: result.user.photoURL || null,
+                  await setDoc(doc(db, "users", result.uid), {
+                    email: result.email,
+                    name: result.displayName || "Usuário Google",
+                    photoURL: result.photoURL || null,
                     createdAt: new Date(),
                     lastLogin: new Date(),
                     role: "user",
@@ -198,7 +196,6 @@ export function RegistrationForm() {
                   
                   // Redireciona para o dashboard
                   window.location.href = "/dashboard/calculadora"
-                  console.log("fim login com Google...");
                 }
               } catch (error: any) {
                 let errorMessage = "Falha ao fazer login com Google";

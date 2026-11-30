@@ -25,7 +25,7 @@ import {
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { AlertCircle, CheckCircle, Trash2, Plus } from "lucide-react"
 import { stateAuth, apiFetch } from "@/app/src/services/estadoAuth"
-import { calculateWorkingDaysInCurrentMonth } from "@/lib/utils"
+import { diasUteisMediosPorMes } from "@/lib/utils"
 
 // Interface para a mão de obra salva
 interface Labor {
@@ -45,6 +45,9 @@ export function MaoDeObra({ onLaborSelect }: MaoDeObraProps) {
   const [knowsHourlyRate, setKnowsHourlyRate] = useState(true)
   const [estimatedIncome, setEstimatedIncome] = useState("")
   const [hoursPerDay, setHoursPerDay] = useState("")
+  const [encargosPct, setEncargosPct] = useState(0)
+  // O salário é pago por todas as horas, mas só parte delas vira cobrança: divide pelas faturáveis.
+  const [pctFaturavel, setPctFaturavel] = useState(70)
   const [workDays, setWorkDays] = useState({
     segunda: false,
     terca: false,
@@ -264,11 +267,12 @@ export function MaoDeObra({ onLaborSelect }: MaoDeObraProps) {
       return
     }
 
-    const daysPerMonthValue = calculateWorkingDaysInCurrentMonth(workDays)
-    const totalHoursMonthValue = parseFloat((hoursDaily * daysPerMonthValue).toFixed(2))
+    const daysPerMonthValue = diasUteisMediosPorMes(workDays)
+    const totalHoursMonthValue = parseFloat((hoursDaily * daysPerMonthValue * pctFaturavel / 100).toFixed(1))
 
     if (income > 0 && totalHoursMonthValue > 0) {
-      const rate = income / totalHoursMonthValue
+      // Custo real da pessoa: salário + encargos (13º, férias, FGTS ou INSS), dividido pelas horas.
+      const rate = income * (1 + encargosPct / 100) / totalHoursMonthValue
       setCalculatedRate(rate)
       setDaysPerMonth(daysPerMonthValue)
       setTotalHoursMonth(totalHoursMonthValue)
@@ -422,15 +426,15 @@ export function MaoDeObra({ onLaborSelect }: MaoDeObraProps) {
                   key={labor.id_Mobra}
                   className={`p-3 border rounded-lg cursor-pointer transition-colors ${
                     selectedLabor?.id_Mobra === labor.id_Mobra 
-                      ? 'border-purple-500 bg-purple-50' 
-                      : 'border-gray-200 hover:border-purple-300'
+                      ? 'border-primary bg-primary/5' 
+                      : 'border-gray-200 hover:border-primary'
                   }`}
                   onClick={() => handleSelectLabor(labor)}
                 >
                   <div className="flex justify-between items-start">
                     <div>
                       <h4 className="font-medium">{labor.nome}</h4>
-                      <p className="text-sm text-purple-600">{formatarMoeda(labor.valor_hora)}/hora</p>
+                      <p className="text-sm text-primary">{formatarMoeda(labor.valor_hora)}/hora</p>
                       {labor.created_at && (
                         <p className="text-xs text-gray-500">
                           Criada em: {new Date(labor.created_at).toLocaleDateString('pt-BR')}
@@ -530,6 +534,35 @@ export function MaoDeObra({ onLaborSelect }: MaoDeObraProps) {
                   />
                 </div>
                 <div className="space-y-2">
+                  <Label htmlFor="encargos">Encargos sobre o salário (%)</Label>
+                  <Input
+                    id="encargos"
+                    type="number"
+                    min={0}
+                    max={100}
+                    value={encargosPct}
+                    onChange={(e) => setEncargosPct(Math.min(Math.max(Number(e.target.value) || 0, 0), 100))}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Funcionário CLT no Simples (Anexos I, II, III e V): cerca de 29% (13º, férias + 1/3 e FGTS); no Anexo IV some mais 20% de INSS patronal.
+                    Sócio: 0% se você digitou o pró-labore bruto, ou cerca de 12,4% se digitou o valor líquido que quer receber (INSS de 11%).
+                  </p>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="pct-faturavel-mo">Horas faturáveis (%)</Label>
+                  <Input
+                    id="pct-faturavel-mo"
+                    type="number"
+                    min={10}
+                    max={100}
+                    value={pctFaturavel}
+                    onChange={(e) => setPctFaturavel(Math.min(Math.max(Number(e.target.value) || 0, 10), 100))}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Das horas pagas, quantas viram cobrança? Desconte vendas, administração, férias e feriados (normalmente de 60% a 70%).
+                  </p>
+                </div>
+                <div className="space-y-2">
                   <Label htmlFor="hours-per-day">Horas Trabalhadas por Dia</Label>
                   <Input
                     id="hours-per-day"
@@ -572,7 +605,7 @@ export function MaoDeObra({ onLaborSelect }: MaoDeObraProps) {
                       </div>
                     </div>
                     <p className="text-sm mt-4">Seu valor por hora é:</p>
-                    <p className="text-3xl font-bold text-purple-600">
+                    <p className="text-3xl font-bold text-primary">
                       {formatarMoeda(calculatedRate)}
                     </p>
                   </div>

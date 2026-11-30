@@ -15,8 +15,8 @@ const features = [
   },
   {
     icon: MessageSquare,
-    title: "Consultor IA",
-    description: "Receba insights e recomendações personalizadas para otimizar seus projetos.",
+    title: "Decisões",
+    description: "Saúde da empresa, ponto de equilíbrio, fluxo de caixa e simulações antes de mudar preço ou contratar.",
   },
   {
     icon: Clock,

@@ -111,7 +111,6 @@ export default function EmpresasPage() {
       const userId = await stateAuth();
       if (!userId) throw new Error("Usuário não autenticado.");
       
-      console.log("Buscando empresas para userId:", userId);
       
       const response = await apiFetch('/dashboard/api/empresas', { 
         headers: { 
@@ -308,7 +307,6 @@ const handleCepBlur = async (cep: string, formType: 'company' | 'client') => {
         email: editingCompany.email || null
       };
 
-      console.log('Enviando dados para:', url, payload);
 
       const response = await apiFetch(url, { 
         method, 
@@ -381,8 +379,6 @@ const handleSaveCost = async (newCost: Omit<CustoFixo, 'id_custo_fixo'> & { id: 
     // ✅ URL correta - verifique se está igual à estrutura de pastas
     const url = `/dashboard/api/empresas/${id_company}/custos`;
     
-    console.log("📤 Enviando para:", url);
-    console.log("🔑 Com userId:", userId);
 
     const response = await apiFetch(url, { 
       method: 'POST',
@@ -396,8 +392,6 @@ const handleSaveCost = async (newCost: Omit<CustoFixo, 'id_custo_fixo'> & { id: 
     });
 
     // ✅ Log detalhado da resposta
-    console.log("📥 Resposta status:", response.status);
-    console.log("📥 Resposta ok:", response.ok);
 
     if (!response.ok) {
       const errorText = await response.text();
@@ -406,7 +400,6 @@ const handleSaveCost = async (newCost: Omit<CustoFixo, 'id_custo_fixo'> & { id: 
     }
 
     const result = await response.json();
-    console.log("✅ Sucesso:", result);
 
     // Recarrega os dados
     await fetchEmpresas();
@@ -541,7 +534,7 @@ const handleSaveCost = async (newCost: Omit<CustoFixo, 'id_custo_fixo'> & { id: 
         {empresas.map(empresa => (
          <div key={empresa.id_company} className="border p-4 rounded-lg shadow-sm space-y-3 bg-card">
   <div className="flex items-center gap-3">
-    <div className="bg-purple-600 text-white text-xs font-bold w-8 h-8 flex items-center justify-center rounded">
+    <div className="bg-primary text-white text-xs font-bold w-8 h-8 flex items-center justify-center rounded">
       {empresa.nome.charAt(0).toUpperCase()}
     </div>
     <h2 className="text-xl font-semibold text-primary">{empresa.nome}</h2>

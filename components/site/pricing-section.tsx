@@ -53,7 +53,7 @@ export function PricingSection() {
         "Calculadora avançada",
         "Projetos ilimitados",
         "Relatórios detalhados",
-        "Consultor IA básico",
+        "Painel de decisões",
         "Suporte prioritário",
       ],
       cta: "Assinar Agora",
@@ -61,7 +61,6 @@ export function PricingSection() {
       popular: true,
       buttonClass:
        "bg-primary-foreground shadow-[0px_1px_1px_-0.5px_rgba(16,24,40,0.20)] text-primary text-shadow-[0px_1px_1px_rgba(16,24,40,0.08)] hover:bg-primary-foreground/90",
-      popular: true, 
     },
     {
       name: "Empresarial",
@@ -73,7 +72,7 @@ export function PricingSection() {
       features: [
         "Tudo do Profissional",
         "Múltiplos usuários",
-        "Consultor IA avançado",
+        "Painel de decisões e caixa",
         "API de integração",
         "Gerenciamento de equipe",
         "Suporte VIP",

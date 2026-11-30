@@ -3,8 +3,10 @@
 import { onAuthStateChanged, getAuth } from "firebase/auth";
 import { collection, query, where, getDoc, doc, getFirestore } from "firebase/firestore";
 import { auth, db } from "@/app/src/config/firebaseConfig.js"
+import { MODO_LOCAL, USUARIO_LOCAL } from "@/app/src/config/modoLocal.js"
 
 export function stateAuth() {
+    if (MODO_LOCAL) return Promise.resolve(USUARIO_LOCAL);
     return new Promise((resolve) => {
         const unsubscribe = onAuthStateChanged(auth, (user) => {
             unsubscribe();
@@ -24,7 +26,6 @@ export async function apiFetch(url, init = {}) {
 
 export async function getUser(token) {
     if (!token) {
-        console.log('No token provided');
         return null;
     }
 
@@ -35,10 +36,8 @@ export async function getUser(token) {
         
         if (!querySnapshot.empty) {
             const userData = querySnapshot.docs[0].data();
-            console.log('User data:', userData);
             return userData;
         } else {
-            console.log('No user found with this token');
             return null;
         }
     } catch (error) {
@@ -51,7 +50,6 @@ export async function stateSignOut() {
     signOut(auth)
     .then(() => {
       // Logout bem-sucedido
-      console.log("Usuário deslogado com sucesso");
       localStorage.clear();
       window.location.href = '../Home/index.html';
     })
@@ -67,7 +65,6 @@ export async function stateSignOut() {
 
 export function perfil(uid) {
     if (!uid) {
-        console.log("No UID provided");
         return;
     }
 
@@ -90,7 +87,6 @@ export function perfil(uid) {
                 document.getElementById("profile-section").innerHTML = perfilHTML;
 
             } else {
-          console.log("Documento não encontrado!");
           return null;
         }
       });

@@ -44,7 +44,6 @@ export function DadosDeCadastro({ onClose }: ObraCadastroModalProps) {
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
-    console.log("Form submitted:", formData);
     // Adicione aqui a lógica para salvar os dados
   };
 

@@ -29,7 +29,7 @@ const plans = [
       "Calculadora avançada",
       "Projetos ilimitados",
       "Relatórios detalhados",
-      "Consultor IA básico",
+      "Painel de decisões",
       "Suporte prioritário",
     ],
     cta: "Assinar Agora",
@@ -43,7 +43,7 @@ const plans = [
     features: [
       "Tudo do Profissional",
       "Múltiplos usuários",
-      "Consultor IA avançado",
+      "Painel de decisões e caixa",
       "API de integração",
       "Gerenciamento de equipe",
       "Suporte VIP",

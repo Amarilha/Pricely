@@ -278,16 +278,16 @@ const PrintableQuote = React.forwardRef<HTMLDivElement, PrintableQuoteProps>(
         </table>
         <div className="totals-section">
           <div className="totals-breakdown">
-            {dados.desconto > 0 && (
+            {(dados.desconto ?? 0) > 0 && (
               <div className="total-row">
                 <span>Desconto</span>
-                <span>-{formatarMoeda(dados.desconto)}</span>
+                <span>-{formatarMoeda(dados.desconto ?? 0)}</span>
               </div>
             )}
-            {dados.acrescimos > 0 && (
+            {(dados.acrescimos ?? 0) > 0 && (
               <div className="total-row">
                 <span>Acréscimos</span>
-                <span>+{formatarMoeda(dados.acrescimos)}</span>
+                <span>+{formatarMoeda(dados.acrescimos ?? 0)}</span>
               </div>
             )}
             <div className="total-row final">

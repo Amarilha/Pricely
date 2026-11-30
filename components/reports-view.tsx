@@ -1,142 +1,123 @@
 "use client"
 
 import { Card, CardContent } from "@/components/ui/card"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Button } from "@/components/ui/button"
-import { Download } from "lucide-react"
 import { PieChart, Pie, Cell, ResponsiveContainer, Legend, Tooltip } from "recharts"
+import { formatarMoeda, useOrcamentos, type Orcamento } from "@/hooks/use-orcamentos"
+import { MOTIVOS_RECUSA } from "@/app/src/services/analise.js"
+import { margemPorCliente } from "@/app/src/services/caixa.js"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 
-const revenueByClient = [
-  { name: "Empresa ABC", value: 25000 },
-  { name: "Startup XYZ", value: 35000 },
-  { name: "Loja Virtual", value: 18500 },
-  { name: "Consultoria 123", value: 32000 },
-  { name: "Outros", value: 15000 },
-]
+// Cores de sistema da Apple: distinguíveis no claro e no escuro.
+const COLORS = ["#0a84ff", "#30d158", "#ff9f0a", "#bf5af2", "#ff375f"]
 
-const revenueByProjectType = [
-  { name: "Websites", value: 45000 },
-  { name: "Apps Mobile", value: 35000 },
-  { name: "E-commerce", value: 25000 },
-  { name: "Sistemas", value: 40000 },
-  { name: "Design", value: 15000 },
-]
+// Soma o total por campo; acima de 5 fatias, o resto vira "Outros" para o gráfico continuar legível.
+function somarPor(orcamentos: Orcamento[], chave: (o: Orcamento) => string, valor: (o: Orcamento) => number = (o) => o.total) {
+  const somas = new Map<string, number>()
+  for (const o of orcamentos) somas.set(chave(o), (somas.get(chave(o)) ?? 0) + valor(o))
+  const ordenado = [...somas].map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value)
+  if (ordenado.length <= 5) return ordenado
+  const outros = ordenado.slice(4).reduce((soma, item) => soma + item.value, 0)
+  return [...ordenado.slice(0, 4), { name: "Outros", value: outros }]
+}
 
-const COLORS = ["#9333ea", "#a855f7", "#c084fc", "#d8b4fe", "#e9d5ff"]
+function Pizza({ titulo, dados, unidade = "R$" }: { titulo: string; dados: { name: string; value: number }[]; unidade?: "R$" | "qtd" }) {
+  return (
+    <div className="h-[400px]">
+      <h3 className="text-lg font-medium mb-4">{titulo}</h3>
+      <ResponsiveContainer width="100%" height="100%">
+        <PieChart>
+          <Pie
+            data={dados}
+            cx="50%"
+            cy="50%"
+            labelLine={false}
+            outerRadius="75%"
+            dataKey="value"
+            innerRadius="55%"
+            paddingAngle={2}
+            stroke="none"
+            label={({ percent }) => `${((percent ?? 0) * 100).toFixed(0)}%`}
+          >
+            {dados.map((_, index) => (
+              <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+            ))}
+          </Pie>
+          <Tooltip formatter={(value) => [unidade === "R$" ? formatarMoeda(Number(value)) : `${value} orçamento(s)`, unidade === "R$" ? "Vendido" : "Recusas"]} />
+          <Legend />
+        </PieChart>
+      </ResponsiveContainer>
+    </div>
+  )
+}
 
 export function ReportsView() {
+  const { orcamentos, carregando, erro } = useOrcamentos()
+  const vendas = orcamentos.filter((o) => o.status === "aprovado" || o.status === "pago")
+  const recusados = orcamentos.filter((o) => o.status === "recusado")
+
   return (
     <Card>
       <CardContent className="p-6">
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
-          <div className="flex flex-col sm:flex-row gap-4">
-            <Select defaultValue="2023">
-              <SelectTrigger className="w-[180px]">
-                <SelectValue placeholder="Selecione o ano" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="2021">2021</SelectItem>
-                <SelectItem value="2022">2022</SelectItem>
-                <SelectItem value="2023">2023</SelectItem>
-                <SelectItem value="2024">2024</SelectItem>
-              </SelectContent>
-            </Select>
-            <Select defaultValue="todos">
-              <SelectTrigger className="w-[180px]">
-                <SelectValue placeholder="Selecione o período" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="todos">Todos os meses</SelectItem>
-                <SelectItem value="q1">1º Trimestre</SelectItem>
-                <SelectItem value="q2">2º Trimestre</SelectItem>
-                <SelectItem value="q3">3º Trimestre</SelectItem>
-                <SelectItem value="q4">4º Trimestre</SelectItem>
-              </SelectContent>
-            </Select>
+        {erro && <p className="mb-4 text-red-500">{erro}</p>}
+        {carregando ? (
+          <p className="text-muted-foreground">Carregando...</p>
+        ) : !vendas.length && !recusados.length ? (
+          <p className="py-12 text-center text-muted-foreground">
+            Marque em Projetos quais orçamentos foram aprovados ou recusados para ver os relatórios.
+          </p>
+        ) : (
+          <>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <Pizza titulo="Vendido por cliente" dados={somarPor(vendas, (o) => o.cliente)} />
+            <Pizza
+              titulo="Por que os orçamentos foram recusados"
+              unidade="qtd"
+              dados={somarPor(recusados, (o) => MOTIVOS_RECUSA[(o.motivo_recusa ?? "outro") as keyof typeof MOTIVOS_RECUSA], () => 1)}
+            />
           </div>
-          <Button variant="outline" size="sm">
-            <Download className="mr-2 h-4 w-4" />
-            Exportar Relatório
-          </Button>
-        </div>
-
-        <Tabs defaultValue="faturamento">
-          <TabsList className="mb-6">
-            <TabsTrigger value="faturamento">Faturamento</TabsTrigger>
-            <TabsTrigger value="clientes">Clientes</TabsTrigger>
-            <TabsTrigger value="projetos">Projetos</TabsTrigger>
-          </TabsList>
-
-          <TabsContent value="faturamento" className="space-y-6">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div className="h-[400px]">
-                <h3 className="text-lg font-medium mb-4">Faturamento por Cliente</h3>
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie
-                      data={revenueByClient}
-                      cx="50%"
-                      cy="50%"
-                      labelLine={false}
-                      outerRadius={120}
-                      fill="#8884d8"
-                      dataKey="value"
-                      label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
-                    >
-                      {revenueByClient.map((entry, index) => (
-                        <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                      ))}
-                    </Pie>
-                    <Tooltip
-                      formatter={(value) => [`R$ ${new Intl.NumberFormat("pt-BR").format(value)}`, "Faturamento"]}
-                    />
-                    <Legend />
-                  </PieChart>
-                </ResponsiveContainer>
-              </div>
-
-              <div className="h-[400px]">
-                <h3 className="text-lg font-medium mb-4">Faturamento por Tipo de Projeto</h3>
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie
-                      data={revenueByProjectType}
-                      cx="50%"
-                      cy="50%"
-                      labelLine={false}
-                      outerRadius={120}
-                      fill="#8884d8"
-                      dataKey="value"
-                      label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
-                    >
-                      {revenueByProjectType.map((entry, index) => (
-                        <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                      ))}
-                    </Pie>
-                    <Tooltip
-                      formatter={(value) => [`R$ ${new Intl.NumberFormat("pt-BR").format(value)}`, "Faturamento"]}
-                    />
-                    <Legend />
-                  </PieChart>
-                </ResponsiveContainer>
-              </div>
-            </div>
-          </TabsContent>
-
-          <TabsContent value="clientes">
-            <div className="flex h-[400px] items-center justify-center">
-              <p className="text-muted-foreground">Relatório de clientes em breve</p>
-            </div>
-          </TabsContent>
-
-          <TabsContent value="projetos">
-            <div className="flex h-[400px] items-center justify-center">
-              <p className="text-muted-foreground">Relatório de projetos em breve</p>
-            </div>
-          </TabsContent>
-        </Tabs>
+          <MargemPorCliente orcamentos={vendas} />
+          </>
+        )}
       </CardContent>
     </Card>
+  )
+}
+
+// Quem dá lucro e quem só dá trabalho: lucro do orçamento (já com o rateio dos custos fixos) somado por cliente.
+function MargemPorCliente({ orcamentos }: { orcamentos: Orcamento[] }) {
+  const clientes = margemPorCliente(orcamentos)
+  if (!clientes.length) return null
+  const media = clientes.reduce((s, c) => s + c.lucro, 0) / Math.max(clientes.reduce((s, c) => s + c.vendido, 0), 1)
+  return (
+    <div className="mt-16">
+      <h3 className="text-lg font-medium">Lucro por cliente</h3>
+      <p className="mb-4 text-sm text-muted-foreground">Margem média: {Math.round(media * 100)}%. Em vermelho, clientes que dão menos da metade da margem média.</p>
+      <div className="rounded-xl border">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Cliente</TableHead>
+              <TableHead className="text-right">Vendas</TableHead>
+              <TableHead className="text-right">Vendido</TableHead>
+              <TableHead className="text-right">Lucro</TableHead>
+              <TableHead className="text-right">Margem</TableHead>
+              <TableHead className="text-right">Lucro por hora</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {clientes.map((c) => (
+              <TableRow key={c.cliente} className={c.margem !== null && c.margem < media / 2 ? "text-red-500" : ""}>
+                <TableCell>{c.cliente}</TableCell>
+                <TableCell className="text-right">{c.vendas}</TableCell>
+                <TableCell className="text-right">{formatarMoeda(c.vendido)}</TableCell>
+                <TableCell className="text-right">{formatarMoeda(c.lucro)}</TableCell>
+                <TableCell className="text-right">{c.margem === null ? "—" : `${Math.round(c.margem * 100)}%`}</TableCell>
+                <TableCell className="text-right">{c.lucroPorHora === null ? "—" : formatarMoeda(c.lucroPorHora)}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+    </div>
   )
 }

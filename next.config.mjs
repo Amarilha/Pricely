@@ -3,12 +3,6 @@ import withPWA from "next-pwa";
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   output: "standalone",
-  eslint: {
-    ignoreDuringBuilds: true,
-  },
-  typescript: {
-    ignoreBuildErrors: true,
-  },
   images: {
     unoptimized: true,
   },
@@ -18,4 +12,6 @@ export default withPWA({
   dest: "public",
   register: true,
   skipWaiting: true,
+  // Em dev, regerar o sw.js a cada compilação dispara outra compilação e a página recarrega em loop.
+  disable: process.env.NODE_ENV === "development",
 })(nextConfig);

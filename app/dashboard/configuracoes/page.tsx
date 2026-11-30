@@ -237,7 +237,7 @@ export default function ConfiguracoesPage() {
                 <div className="flex justify-end mt-6">
                   <Button 
                     type="submit" 
-                    className="bg-purple-600 hover:bg-purple-700"
+                    className="bg-primary hover:bg-primary/90"
                     disabled={loading || isGoogleUser}
                   >
                     {loading ? "Salvando..." : "Salvar Alterações"}
@@ -308,7 +308,7 @@ export default function ConfiguracoesPage() {
               </div>
 
               <div className="flex justify-end">
-                <Button className="bg-purple-600 hover:bg-purple-700">Salvar Preferências</Button>
+                <Button className="bg-primary hover:bg-primary/90">Salvar Preferências</Button>
               </div>
             </CardContent>
           </Card>
@@ -324,19 +324,19 @@ export default function ConfiguracoesPage() {
               <div className="space-y-4">
                 <h3 className="text-lg font-medium">Tema</h3>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <div className="border rounded-lg p-4 cursor-pointer hover:border-purple-600">
+                  <div className="border rounded-lg p-4 cursor-pointer hover:border-primary">
                     <div className="h-20 bg-white rounded-md mb-2 flex items-center justify-center">
                       <span className="text-black">Claro</span>
                     </div>
                     <p className="text-sm text-center">Tema Claro</p>
                   </div>
-                  <div className="border rounded-lg p-4 cursor-pointer hover:border-purple-600">
+                  <div className="border rounded-lg p-4 cursor-pointer hover:border-primary">
                     <div className="h-20 bg-gray-900 rounded-md mb-2 flex items-center justify-center">
                       <span className="text-white">Escuro</span>
                     </div>
                     <p className="text-sm text-center">Tema Escuro</p>
                   </div>
-                  <div className="border rounded-lg p-4 cursor-pointer hover:border-purple-600">
+                  <div className="border rounded-lg p-4 cursor-pointer hover:border-primary">
                     <div className="h-20 bg-gradient-to-b from-white to-gray-900 rounded-md mb-2 flex items-center justify-center">
                       <span className="text-gray-800">Sistema</span>
                     </div>
@@ -348,7 +348,7 @@ export default function ConfiguracoesPage() {
               <div className="space-y-4">
                 <h3 className="text-lg font-medium">Densidade</h3>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <div className="border rounded-lg p-4 cursor-pointer hover:border-purple-600">
+                  <div className="border rounded-lg p-4 cursor-pointer hover:border-primary">
                     <div className="h-20 flex flex-col justify-around p-2 bg-background rounded-md mb-2">
                       <div className="h-2 w-full bg-muted rounded"></div>
                       <div className="h-2 w-full bg-muted rounded"></div>
@@ -356,7 +356,7 @@ export default function ConfiguracoesPage() {
                     </div>
                     <p className="text-sm text-center">Compacto</p>
                   </div>
-                  <div className="border rounded-lg p-4 cursor-pointer hover:border-purple-600 border-purple-600">
+                  <div className="border rounded-lg p-4 cursor-pointer hover:border-primary border-primary">
                     <div className="h-20 flex flex-col justify-around p-2 bg-background rounded-md mb-2">
                       <div className="h-3 w-full bg-muted rounded"></div>
                       <div className="h-3 w-full bg-muted rounded"></div>
@@ -364,7 +364,7 @@ export default function ConfiguracoesPage() {
                     </div>
                     <p className="text-sm text-center">Normal</p>
                   </div>
-                  <div className="border rounded-lg p-4 cursor-pointer hover:border-purple-600">
+                  <div className="border rounded-lg p-4 cursor-pointer hover:border-primary">
                     <div className="h-20 flex flex-col justify-around p-2 bg-background rounded-md mb-2">
                       <div className="h-4 w-full bg-muted rounded"></div>
                       <div className="h-4 w-full bg-muted rounded"></div>
@@ -376,7 +376,7 @@ export default function ConfiguracoesPage() {
               </div>
 
               <div className="flex justify-end">
-                <Button className="bg-purple-600 hover:bg-purple-700">Salvar Preferências</Button>
+                <Button className="bg-primary hover:bg-primary/90">Salvar Preferências</Button>
               </div>
             </CardContent>
           </Card>
@@ -472,7 +472,7 @@ export default function ConfiguracoesPage() {
                       <span className="text-muted-foreground">Sem anúncios</span>
                     </div>
                   </div>
-                  <Button className="w-full bg-purple-600 hover:bg-purple-700">Fazer Upgrade</Button>
+                  <Button className="w-full bg-primary hover:bg-primary/90">Fazer Upgrade</Button>
                 </div>
               </div>
 

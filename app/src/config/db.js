@@ -1,53 +1,111 @@
-import mysql from 'mysql2/promise';
-import parse from 'parse-database-url';
+// Banco local em SQLite (arquivo data/pricely.db), usando o node:sqlite que já vem no Node.
+// Imita a interface do mysql2 (query/execute devolvem [rows]) para as rotas não mudarem.
+import { DatabaseSync } from 'node:sqlite';
+import { mkdirSync } from 'node:fs';
+import path from 'node:path';
 
-// 1. Obtenha a DATABASE_URL
-const databaseUrl = process.env.DATABASE_URL;
+const SCHEMA = `
+CREATE TABLE IF NOT EXISTS Company (
+  id_company TEXT PRIMARY KEY,
+  id_user TEXT NOT NULL,
+  nome TEXT NOT NULL,
+  cnpj TEXT NOT NULL,
+  endereco_rua TEXT, endereco_numero TEXT, endereco_bairro TEXT,
+  endereco_cidade TEXT, endereco_estado TEXT, endereco_cep TEXT,
+  telefone TEXT,
+  email TEXT NOT NULL,
+  logoChar TEXT,
+  created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS Client (
+  id_client TEXT PRIMARY KEY,
+  id_user TEXT NOT NULL,
+  nome TEXT NOT NULL,
+  cpf TEXT, cnpj TEXT, telefone TEXT,
+  email TEXT NOT NULL,
+  endereco_rua TEXT, endereco_numero TEXT, endereco_cidade TEXT,
+  endereco_estado TEXT, endereco_cep TEXT,
+  observacoes TEXT,
+  created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS CustoFixo (
+  id_custo_fixo TEXT PRIMARY KEY,
+  id_company TEXT NOT NULL REFERENCES Company(id_company) ON DELETE CASCADE,
+  id_user TEXT NOT NULL,
+  descricao TEXT NOT NULL,
+  valor REAL NOT NULL,
+  created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS MaoDeObra (
+  id_Mobra TEXT PRIMARY KEY,
+  id_user TEXT NOT NULL,
+  nome TEXT NOT NULL,
+  valor_hora REAL NOT NULL,
+  created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS PerfilFinanceiro (
+  id_company TEXT PRIMARY KEY REFERENCES Company(id_company) ON DELETE CASCADE,
+  id_user TEXT NOT NULL,
+  dados TEXT NOT NULL,
+  updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS Orcamento (
+  id_orcamento TEXT PRIMARY KEY,
+  id_user TEXT NOT NULL,
+  id_company TEXT NOT NULL REFERENCES Company(id_company),
+  id_client TEXT NOT NULL REFERENCES Client(id_client),
+  numeroOrdem TEXT NOT NULL,
+  total REAL NOT NULL,
+  dados TEXT NOT NULL,
+  created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS Lancamento (
+  id_lancamento TEXT PRIMARY KEY,
+  id_user TEXT NOT NULL,
+  id_company TEXT NOT NULL REFERENCES Company(id_company) ON DELETE CASCADE,
+  tipo TEXT NOT NULL CHECK (tipo IN ('entrada', 'saida')),
+  categoria TEXT NOT NULL,
+  descricao TEXT NOT NULL,
+  valor REAL NOT NULL,
+  vencimento TEXT NOT NULL, -- AAAA-MM-DD; o mês do DRE
+  data_pagamento TEXT, -- null = em aberto; o mês do caixa
+  created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+`;
 
-if (!databaseUrl) {
-  console.error('❌ ERRO: A variável de ambiente DATABASE_URL não está definida.');
-  console.error('Por favor, defina-a com a URL de conexão do seu banco de dados MySQL.');
-  process.exit(1); 
+const arquivo = path.join(process.cwd(), 'data', 'pricely.db');
+mkdirSync(path.dirname(arquivo), { recursive: true });
+const db = new DatabaseSync(arquivo);
+// Vários processos (workers do build, requisições ao mesmo tempo) abrem o arquivo: espera o lock em vez de falhar.
+db.exec('PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL;');
+db.exec(SCHEMA);
+
+// Migrações: colunas novas em tabelas que já existem (CREATE TABLE IF NOT EXISTS não altera tabela antiga).
+const COLUNAS_NOVAS = {
+  Orcamento: {
+    status: "TEXT NOT NULL DEFAULT 'enviado'", // rascunho | enviado | aprovado | recusado | pago
+    motivo_recusa: 'TEXT',
+    data_status: 'TEXT', // quando o status mudou pela última vez (aprovado = mês da venda)
+    data_prevista_pagamento: 'TEXT',
+    data_pagamento: 'TEXT', // separada de data_status: marcar como pago não muda o mês da venda
+  },
+};
+for (const [tabela, colunas] of Object.entries(COLUNAS_NOVAS)) {
+  const existentes = new Set(db.prepare(`PRAGMA table_info(${tabela})`).all().map((c) => c.name));
+  for (const [coluna, tipo] of Object.entries(colunas)) {
+    if (!existentes.has(coluna)) db.exec(`ALTER TABLE ${tabela} ADD COLUMN ${coluna} ${tipo}`);
+  }
 }
 
-// 2. Parseie a DATABASE_URL para extrair as configurações
-const dbConfig = parse(databaseUrl);
-
-// 3. Teste de Conexão Inicial e Exportação Condicional
-let pool;
-
-if (process.env.npm_lifecycle_event !== 'build') {
-  pool = mysql.createPool({
-    host: dbConfig.host,
-    user: dbConfig.user,
-    password: dbConfig.password,
-    database: dbConfig.database,
-    port: dbConfig.port || 3306,
-    waitForConnections: true,
-    connectionLimit: 10,
-    queueLimit: 0,
-    ssl: process.env.NODE_ENV === 'production' ? { rejectUnauthorized: false } : undefined
-  });
-
-  (async () => {
-    try {
-      const conn = await pool.getConnection();
-      console.log('✅ Conectado ao MySQL via DATABASE_URL com sucesso!');
-      conn.release();
-    } catch (err) {
-      console.error('❌ ERRO FATAL: Falha ao conectar ao MySQL. Verifique sua DATABASE_URL e credenciais.');
-      console.error(`Mensagem de erro: ${err.message}`);
-      process.exit(1);
-    }
-  })();
-} else {
-  // Durante o build, exportamos um objeto "mock" para evitar a conexão real.
-  console.log('ℹ️  Build em andamento, a conexão com o banco de dados será ignorada.');
-  pool = {
-    query: () => Promise.reject(new Error("Database connection not available during build")),
-    execute: () => Promise.reject(new Error("Database connection not available during build")),
-    getConnection: () => Promise.reject(new Error("Database connection not available during build")),
-  };
+/** @returns {Promise<[any]>} linhas no SELECT, { affectedRows } no resto (igual ao mysql2) */
+async function query(sql, params = []) {
+  const stmt = db.prepare(sql);
+  const valores = params.map((v) => v ?? null); // o SQLite não aceita undefined
+  if (/^\s*select/i.test(sql)) return [stmt.all(...valores)];
+  const r = stmt.run(...valores);
+  return [{ affectedRows: Number(r.changes) }];
 }
 
-export default pool;
+export default { query, execute: query };

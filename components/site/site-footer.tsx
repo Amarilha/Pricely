@@ -59,7 +59,7 @@ export function SiteFooter() {
               </li>
               <li>
                 <Link href="#" className="text-muted-foreground hover:text-primary">
-                  Consultor IA
+                  Decisões
                 </Link>
               </li>
             </ul>

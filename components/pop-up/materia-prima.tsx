@@ -77,7 +77,6 @@ export const MateriaPrima: React.FC<MateriaPrimaProps> = ({ onClose }) => {
       qt2: formatToTwoDecimals(row.qt2),
       qt3: formatToTwoDecimals(row.qt3)
     }));
-    console.log('Dados enviados:', formattedRows);
   };
 
   const handleReset = () => {

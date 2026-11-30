@@ -10,6 +10,8 @@ import {
   Calculator,
   MessageSquare,
   FolderKanban,
+  Wallet,
+  Compass,
   BarChart3,
   Settings,
   Menu,
@@ -17,6 +19,7 @@ import {
   LogOut,
   ChevronDown,
   Building,
+  Gauge,
   MessageCircleQuestion,
   Wrench,
   X,
@@ -36,37 +39,45 @@ import { auth, db } from "@/app/src/config/firebaseConfig"
 import Image from "next/image"
 
 const menuItems = [
-  
+  {
+    name: "Home",
+    href: "/dashboard",
+    icon: HomeIcon,
+  },
   {
     name: "Calculadora",
     href: "/dashboard/calculadora",
     icon: Calculator,
   },
-    /*{
-    {
+  {
     name: "Empresas",
     href: "/dashboard/empresas",
     icon: Building,
+  },
+  {
+    name: "Perfil Financeiro",
+    href: "/dashboard/perfil",
+    icon: Gauge,
   },
   {
     name: "Mão de Obra",
     href: "/dashboard/mao-de-obra",
     icon: Wrench,
   },
-
-  {
-    name: "Home",
-    href: "/dashboard",
-    icon: HomeIcon,
-  },
-    name: "Consultor IA",
-    href: "/dashboard/chat",
-    icon: MessageSquare,
-  },
   {
     name: "Projetos",
     href: "/dashboard/projetos",
     icon: FolderKanban,
+  },
+  {
+    name: "Caixa",
+    href: "/dashboard/caixa",
+    icon: Wallet,
+  },
+  {
+    name: "Decisões",
+    href: "/dashboard/decisoes",
+    icon: Compass,
   },
   {
     name: "Relatórios",
@@ -83,7 +94,7 @@ const menuItems = [
     name: "Configurações",
     href: "/dashboard/configuracoes",
     icon: Settings,
-  }, */
+  },
 ]
 
 export function Sidebar() {
@@ -127,19 +138,19 @@ export function Sidebar() {
       {/* Sidebar para desktop */}
       <div
         className={cn(
-          "h-screen bg-background border-r border-border transition-all duration-300 flex flex-col",
+          "h-screen bg-background/80 backdrop-blur-xl border-r border-border/60 transition-all duration-300 flex flex-col",
           "fixed top-0 left-0 z-50",
           "hidden lg:flex", // Oculto em telas pequenas, flex em telas grandes
           expanded ? "w-64" : "w-20"
         )}
       >
         {/* Cabeçalho do menu */}
-        <div className="p-4 flex items-center justify-between border-b border-border">
+        <div className="p-4 flex items-center justify-between">
           <div className={cn("flex items-center", expanded ? "gap-2" : "justify-center w-full")}>
             <div className="w-8 h-8 flex items-center justify-center">
-            <img src="/nexprice-logo-branco-sem-texto.png" className="h-8 w-auto" alt="Your Logo Description"></img>
+            <img src="/nexprice-logo-branco-sem-texto.png" className="logo-adaptavel h-7 w-auto" alt="Nexprice"></img>
             </div>
-            {expanded && <span className="font-bold text-lg text-white">Nexprice</span>}
+            {expanded && <span className="font-semibold text-lg tracking-tight">Nexprice</span>}
           </div>
           <div className="flex items-center gap-2">
             {expanded && <ModeToggle />}
@@ -157,14 +168,14 @@ export function Sidebar() {
                 key={item.href}
                 href={item.href}
                 className={cn(
-                  "flex items-center px-3 py-2 rounded-md transition-colors",
+                  "flex items-center px-3 py-2 rounded-xl text-sm font-medium transition-colors",
                   pathname === item.href
-                    ? "bg-purple-600/10 text-purple-600"
+                    ? "bg-primary/10 text-primary"
                     : "text-muted-foreground hover:bg-accent hover:text-accent-foreground ",
                   !expanded && "justify-center",
                 )}
               >
-                <item.icon className={cn("h-5 w-5", pathname === item.href && "text-purple-600")} />
+                <item.icon className={cn("h-5 w-5", pathname === item.href && "text-primary")} />
                 {expanded && <span className="ml-3">{item.name}</span>}
               </Link>
             ))}
@@ -172,7 +183,7 @@ export function Sidebar() {
         </div>
 
         {/* Footer do menu */}
-        <div className="p-4 border-t border-border">
+        <div className="p-4">
           {expanded ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -189,8 +200,8 @@ export function Sidebar() {
                         />
                       </div>
                     ) : (
-                      <div className="w-8 h-8 rounded-full bg-gray-700 flex items-center justify-center">
-                        <span className="text-white font-bold">
+                      <div className="w-8 h-8 rounded-full bg-muted flex items-center justify-center">
+                        <span className="text-foreground font-semibold">
                           {userData?.name?.charAt(0).toUpperCase() || "U"}
                         </span>
                       </div>
@@ -244,8 +255,8 @@ export function Sidebar() {
                   />
                 </div>
               ) : (
-                <div className="w-8 h-8 rounded-full bg-gray-700 flex items-center justify-center cursor-pointer">
-                  <span className="text-white font-bold">
+                <div className="w-8 h-8 rounded-full bg-muted flex items-center justify-center cursor-pointer">
+                  <span className="text-foreground font-semibold">
                     {userData?.name?.charAt(0).toUpperCase() || "U"}
                   </span>
                 </div>
@@ -259,7 +270,7 @@ export function Sidebar() {
       </div>
 
       {/* Menu mobile (aparece na parte inferior) */}
-      <div className="lg:hidden fixed bottom-0 left-0 right-0 z-50 bg-background border-t border-border">
+      <div className="lg:hidden fixed bottom-0 left-0 right-0 z-50 bg-background/80 backdrop-blur-xl border-t border-border/60">
         {/* Botão para abrir/fechar menu mobile */}
         <div className="flex justify-center p-2">
           <Button 
@@ -284,7 +295,7 @@ export function Sidebar() {
 
         {/* Conteúdo do menu mobile (aparece quando aberto) */}
         {isMobileMenuOpen && (
-          <div className="p-4 border-t border-border">
+          <div className="p-4">
             <nav className="grid grid-cols-2 gap-2 mb-4">
               {menuItems.map((item) => (
                 <Link
@@ -292,13 +303,13 @@ export function Sidebar() {
                   href={item.href}
                   onClick={() => setIsMobileMenuOpen(false)}
                   className={cn(
-                    "flex flex-col items-center p-3 rounded-md transition-colors",
+                    "flex flex-col items-center p-3 rounded-xl transition-colors",
                     pathname === item.href
-                      ? "bg-purple-600/10 text-purple-600"
+                      ? "bg-primary/10 text-primary"
                       : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
                   )}
                 >
-                  <item.icon className={cn("h-5 w-5 mb-1", pathname === item.href && "text-purple-600")} />
+                  <item.icon className={cn("h-5 w-5 mb-1", pathname === item.href && "text-primary")} />
                   <span className="text-xs">{item.name}</span>
                 </Link>
               ))}
@@ -318,8 +329,8 @@ export function Sidebar() {
                     />
                   </div>
                 ) : (
-                  <div className="w-8 h-8 rounded-full bg-gray-700 flex items-center justify-center">
-                    <span className="text-white text-xs font-bold">
+                  <div className="w-8 h-8 rounded-full bg-muted flex items-center justify-center">
+                    <span className="text-foreground text-xs font-semibold">
                       {userData?.name?.charAt(0).toUpperCase() || "U"}
                     </span>
                   </div>

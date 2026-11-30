@@ -33,7 +33,7 @@ export async function PUT(request, { params }) {
 
     await pool.execute(
       `UPDATE CustoFixo 
-       SET descricao = ?, valor = ?, updated_at = CURRENT_TIMESTAMP(3)
+       SET descricao = ?, valor = ?, updated_at = CURRENT_TIMESTAMP
        WHERE id_custo_fixo = ? AND id_company = ? AND id_user = ?`,
       [descricao, valor, id_custo_fixo, id_company, userId]
     );

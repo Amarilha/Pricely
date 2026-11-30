@@ -1,118 +1,143 @@
 import { NextResponse } from 'next/server';
-import { PrismaClient } from '@prisma/client';
+import { v4 as uuidv4 } from 'uuid';
+import pool from '@/app/src/config/db.js';
 import { getUserId } from '@/app/src/config/firebaseAdmin.js';
+import { STATUS, MOTIVOS_RECUSA } from '@/app/src/services/analise.js';
 
-const prisma = new PrismaClient();
+// Lista os orçamentos do usuário (alimenta Home, Projetos e Relatórios).
+export async function GET(req: Request) {
+  try {
+    const userId = await getUserId(req);
+    if (!userId) {
+      return NextResponse.json({ error: 'Não autorizado' }, { status: 401 });
+    }
+
+    const [orcamentos] = await pool.query(
+      `SELECT o.id_orcamento, o.id_company, o.numeroOrdem, o.total, o.created_at,
+              o.status, o.motivo_recusa, o.data_status, o.data_prevista_pagamento, o.data_pagamento,
+              json_extract(o.dados, '$.data') AS data,
+              json_extract(o.dados, '$.dataEntrega') AS dataEntrega,
+              json_extract(o.dados, '$.descricaoServico') AS descricaoServico,
+              json_extract(o.dados, '$.resumo') AS resumo,
+              c.nome AS cliente, e.nome AS empresa
+         FROM Orcamento o
+         JOIN Client c ON c.id_client = o.id_client
+         JOIN Company e ON e.id_company = o.id_company
+        WHERE o.id_user = ?
+        ORDER BY o.created_at DESC`,
+      [userId]
+    );
+    // json_extract devolve o objeto como texto; orçamentos antigos não têm resumo (null).
+    return NextResponse.json(orcamentos.map((o: any) => ({ ...o, resumo: o.resumo ? JSON.parse(o.resumo) : null })));
+  } catch (error) {
+    console.error('Erro ao listar orçamentos:', (error as Error)?.message);
+    return NextResponse.json({ error: 'Erro interno do servidor' }, { status: 500 });
+  }
+}
+
+// Muda o status (funil de vendas). Só aceita valores conhecidos; a data da mudança é a do servidor.
+export async function PATCH(req: Request) {
+  try {
+    const userId = await getUserId(req);
+    if (!userId) {
+      return NextResponse.json({ error: 'Não autorizado' }, { status: 401 });
+    }
+
+    const id = new URL(req.url).searchParams.get('id');
+    const { status, motivo_recusa, data_prevista_pagamento } = await req.json();
+    if (!STATUS.includes(status)) {
+      return NextResponse.json({ error: 'Status inválido' }, { status: 400 });
+    }
+    if (status === 'recusado' && motivo_recusa && !(motivo_recusa in MOTIVOS_RECUSA)) {
+      return NextResponse.json({ error: 'Motivo de recusa inválido' }, { status: 400 });
+    }
+    if (data_prevista_pagamento && !/^\d{4}-\d{2}-\d{2}$/.test(data_prevista_pagamento)) {
+      return NextResponse.json({ error: 'Data prevista de pagamento inválida' }, { status: 400 });
+    }
+
+    const [r] = await pool.query(
+      `UPDATE Orcamento
+          SET motivo_recusa = ?, data_prevista_pagamento = COALESCE(?, data_prevista_pagamento),
+              -- aprovado → pago: a venda continua no mês da aprovação; só registra quando foi pago
+              data_status = CASE WHEN status = ? OR (? = 'pago' AND status = 'aprovado') THEN data_status ELSE date('now', 'localtime') END,
+              data_pagamento = CASE WHEN ? = 'pago' THEN COALESCE(data_pagamento, date('now', 'localtime')) ELSE NULL END,
+              status = ?
+        WHERE id_orcamento = ? AND id_user = ?`,
+      [status === 'recusado' ? motivo_recusa || 'outro' : null, data_prevista_pagamento || null, status, status, status, status, id, userId]
+    );
+    if (!r.affectedRows) {
+      return NextResponse.json({ error: 'Orçamento não encontrado' }, { status: 404 });
+    }
+    return NextResponse.json({ message: 'Status atualizado' });
+  } catch (error) {
+    console.error('Erro ao mudar status:', (error as Error)?.message);
+    return NextResponse.json({ error: 'Erro interno do servidor' }, { status: 500 });
+  }
+}
+
+export async function DELETE(req: Request) {
+  try {
+    const userId = await getUserId(req);
+    if (!userId) {
+      return NextResponse.json({ error: 'Não autorizado' }, { status: 401 });
+    }
+
+    const id = new URL(req.url).searchParams.get('id');
+    const [r] = await pool.query('DELETE FROM Orcamento WHERE id_orcamento = ? AND id_user = ?', [id, userId]);
+    if (!r.affectedRows) {
+      return NextResponse.json({ error: 'Orçamento não encontrado' }, { status: 404 });
+    }
+    return NextResponse.json({ message: 'Orçamento excluído' });
+  } catch (error) {
+    console.error('Erro ao excluir orçamento:', (error as Error)?.message);
+    return NextResponse.json({ error: 'Erro interno do servidor' }, { status: 500 });
+  }
+}
 
 export async function POST(req: Request) {
   try {
     const userId = await getUserId(req);
 
     if (!userId) {
-      return new NextResponse(JSON.stringify({ error: 'Não autorizado' }), { status: 401 });
+      return NextResponse.json({ error: 'Não autorizado' }, { status: 401 });
     }
 
     const body = await req.json();
-    const {
-      empresa,
-      cliente,
-      numeroOrdem,
-      data,
-      dataEntrega,
-      descricaoServico,
-      enderecoCobranca,
-      localPrestacao,
-      custosFixos,
-      custosVariaveis,
-      margemLucro,
-      impostos,
-      tempoExecucao,
-      itens,
-      formaPagamento,
-      desconto,
-      acrescimos,
-      condicoesPersonalizadas,
-      totalFinal, // Adicionado para salvar o valor final calculado
-    } = body;
+    const { empresa, cliente, numeroOrdem, totalFinal } = body;
 
     // Validação básica
     if (!empresa || !cliente || !numeroOrdem || !totalFinal) {
-      return new NextResponse(JSON.stringify({ error: 'Campos obrigatórios faltando' }), { status: 400 });
+      return NextResponse.json({ error: 'Campos obrigatórios faltando' }, { status: 400 });
     }
 
     // Empresa e cliente precisam ser do próprio usuário.
-    const [empresaDoUsuario, clienteDoUsuario] = await Promise.all([
-      prisma.company.findFirst({ where: { id_company: empresa.id_company, id_user: userId } }),
-      prisma.client.findFirst({ where: { id_client: cliente.id_client, id_user: userId } }),
+    const [[empresaDoUsuario], [clienteDoUsuario]] = await Promise.all([
+      pool.query('SELECT id_company FROM Company WHERE id_company = ? AND id_user = ?', [empresa.id_company, userId]),
+      pool.query('SELECT id_client FROM Client WHERE id_client = ? AND id_user = ?', [cliente.id_client, userId]),
     ]);
-    if (!empresaDoUsuario || !clienteDoUsuario) {
-      return new NextResponse(JSON.stringify({ error: 'Empresa ou cliente não encontrado' }), { status: 404 });
+    if (!empresaDoUsuario.length || !clienteDoUsuario.length) {
+      return NextResponse.json({ error: 'Empresa ou cliente não encontrado' }, { status: 404 });
     }
 
-    const orcamento = await prisma.orcamento.create({
-      data: {
-        userId,
-        numeroOrdem,
-        data: new Date(data),
-        dataEntrega: dataEntrega ? new Date(dataEntrega) : null,
-        descricaoServico,
-        enderecoCobranca,
-        margemLucro,
-        impostos,
-        tempoExecucao,
-        formaPagamento,
-        desconto,
-        acrescimos,
-        condicoesPersonalizadas,
-        total: totalFinal,
-        empresa: {
-          connect: { id_company: empresa.id_company },
-        },
-        cliente: {
-          connect: { id_client: cliente.id_client },
-        },
-        // Relações de um-para-muitos
-        localPrestacao: {
-          create: localPrestacao,
-        },
-        custosFixos: {
-          create: custosFixos.map((cf: any) => ({
-            descricao: cf.descricao,
-            valor: cf.valor,
-          })),
-        },
-        custosVariaveis: {
-          create: custosVariaveis.map((cv: any) => ({
-            categoria: cv.categoria,
-            descricao: cv.descricao,
-            valor: cv.valor,
-            unidade: cv.unidade,
-            quantidade: cv.quantidade,
-            observacoes: cv.observacoes,
-          })),
-        },
-        itens: {
-          create: itens.map((item: any) => ({
-            quantidade: item.quantidade,
-            descricao: item.descricao,
-            precoUnitario: item.precoUnitario,
-            totalItem: item.totalItem,
-          })),
-        },
-      },
-      include: {
-        empresa: true,
-        cliente: true,
-        localPrestacao: true,
-        custosFixos: true,
-        custosVariaveis: true,
-        itens: true,
-      }
-    });
+    const [repetido] = await pool.query(
+      'SELECT 1 FROM Orcamento WHERE id_user = ? AND numeroOrdem = ?',
+      [userId, numeroOrdem]
+    );
+    if (repetido.length) {
+      return NextResponse.json({ error: `Já existe um orçamento com o número ${numeroOrdem}.` }, { status: 409 });
+    }
 
-    return new NextResponse(JSON.stringify(orcamento), { status: 201 });
+    // O orçamento completo (itens, custos, condições) fica em JSON: hoje nada consulta esses campos separados.
+    const id_orcamento = uuidv4();
+    await pool.query(
+      `INSERT INTO Orcamento (id_orcamento, id_user, id_company, id_client, numeroOrdem, total, dados)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [id_orcamento, userId, empresa.id_company, cliente.id_client, numeroOrdem, totalFinal, JSON.stringify(body)]
+    );
+
+    return NextResponse.json({ id_orcamento, ...body }, { status: 201 });
   } catch (error) {
-    console.error('Erro ao criar orçamento:', (error as any)?.code ?? (error as Error)?.name); // a mensagem do Prisma inclui os dados enviados
-    return new NextResponse(JSON.stringify({ error: 'Erro interno do servidor' }), { status: 500 });
+    console.error('Erro ao criar orçamento:', (error as Error)?.message);
+    return NextResponse.json({ error: 'Erro interno do servidor' }, { status: 500 });
   }
 }

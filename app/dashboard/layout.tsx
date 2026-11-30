@@ -7,8 +7,9 @@ import Script from 'next/script'
 import { cn } from "@/lib/utils"
 import {AdSense} from "@/components/AdSense"
 import { DashboardMain } from "@/components/dashboard-main"
+import { Toaster } from "@/components/ui/sonner"
 
-const inter = Inter({ subsets: ["latin"] })
+const inter = Inter({ subsets: ["latin"], variable: "--font-inter" })
 
 export const metadata: Metadata = {
   title: "Nexprice - Gestão de Projetos e Precificação",
@@ -29,7 +30,7 @@ export default function DashboardLayout({
 }>) {
   return (
     <SidebarProvider>
-      <div className="min-h-screen">
+      <div className={cn("apple min-h-screen", inter.variable)}>
         
         <div className="flex">
           {/* Sidebar fixo */}
@@ -40,6 +41,7 @@ export default function DashboardLayout({
             {children}
           </DashboardMain>
         </div>
+        <Toaster richColors position="top-right" />
 
       </div>
     </SidebarProvider>

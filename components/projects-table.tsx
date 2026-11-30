@@ -1,94 +1,45 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Badge } from "@/components/ui/badge"
-import { cn } from "@/lib/utils"
+import { formatarData, formatarMoeda, type Orcamento } from "@/hooks/use-orcamentos"
 
-const projects = [
-  {
-    id: "PRJ001",
-    name: "Website Corporativo",
-    client: "Empresa ABC",
-    value: 12500,
-    status: "concluído",
-  },
-  {
-    id: "PRJ002",
-    name: "App Mobile",
-    client: "Startup XYZ",
-    value: 28000,
-    status: "em andamento",
-  },
-  {
-    id: "PRJ003",
-    name: "E-commerce",
-    client: "Loja Virtual",
-    value: 18500,
-    status: "em andamento",
-  },
-  {
-    id: "PRJ004",
-    name: "Sistema de Gestão",
-    client: "Consultoria 123",
-    value: 32000,
-    status: "atrasado",
-  },
-  {
-    id: "PRJ005",
-    name: "Redesign de Marca",
-    client: "Empresa DEF",
-    value: 8500,
-    status: "concluído",
-  },
-]
+export function ProjectsTable({ orcamentos }: { orcamentos: Orcamento[] }) {
+  const recentes = orcamentos.slice(0, 5)
 
-export function ProjectsTable() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Projetos Recentes</CardTitle>
-        <CardDescription>Últimos 5 projetos e seus status</CardDescription>
+        <CardTitle>Orçamentos Recentes</CardTitle>
+        <CardDescription>Os 5 últimos orçamentos salvos</CardDescription>
       </CardHeader>
       <CardContent>
-        <div className="overflow-x-auto">
-          <table className="w-full">
-            <thead>
-              <tr className="border-b border-border">
-                <th className="text-left py-3 px-2 text-sm font-medium">Projeto</th>
-                <th className="text-left py-3 px-2 text-sm font-medium">Cliente</th>
-                <th className="text-right py-3 px-2 text-sm font-medium">Valor</th>
-                <th className="text-right py-3 px-2 text-sm font-medium">Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {projects.map((project) => (
-                <tr key={project.id} className="border-b border-border">
-                  <td className="py-3 px-2">
-                    <div className="font-medium">{project.name}</div>
-                    <div className="text-xs text-muted-foreground">{project.id}</div>
-                  </td>
-                  <td className="py-3 px-2">{project.client}</td>
-                  <td className="py-3 px-2 text-right">
-                    {new Intl.NumberFormat("pt-BR", {
-                      style: "currency",
-                      currency: "BRL",
-                    }).format(project.value)}
-                  </td>
-                  <td className="py-3 px-2 text-right">
-                    <Badge
-                      className={cn(
-                        "text-xs",
-                        project.status === "concluído" && "bg-green-500/10 text-green-500 hover:bg-green-500/20",
-                        project.status === "em andamento" && "bg-blue-500/10 text-blue-500 hover:bg-blue-500/20",
-                        project.status === "atrasado" && "bg-red-500/10 text-red-500 hover:bg-red-500/20",
-                      )}
-                    >
-                      {project.status}
-                    </Badge>
-                  </td>
+        {recentes.length === 0 ? (
+          <p className="py-8 text-center text-muted-foreground">Nenhum orçamento salvo ainda. Crie um na Calculadora.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full">
+              <thead>
+                <tr className="border-b border-border">
+                  <th className="text-left py-3 px-2 text-sm font-medium">Orçamento</th>
+                  <th className="text-left py-3 px-2 text-sm font-medium">Cliente</th>
+                  <th className="text-right py-3 px-2 text-sm font-medium">Valor</th>
+                  <th className="text-right py-3 px-2 text-sm font-medium">Data</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {recentes.map((o) => (
+                  <tr key={o.id_orcamento} className="border-b border-border">
+                    <td className="py-3 px-2">
+                      <div className="font-medium">{o.numeroOrdem}</div>
+                      <div className="text-xs text-muted-foreground">{o.empresa}</div>
+                    </td>
+                    <td className="py-3 px-2">{o.cliente}</td>
+                    <td className="py-3 px-2 text-right">{formatarMoeda(o.total)}</td>
+                    <td className="py-3 px-2 text-right text-sm text-muted-foreground">{formatarData(o.data || o.created_at)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </CardContent>
     </Card>
   )

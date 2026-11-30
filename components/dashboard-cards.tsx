@@ -1,49 +1,39 @@
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { DollarSign, Users, Clock, FolderKanban } from "lucide-react"
+"use client"
 
-export function DashboardCards() {
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { DollarSign, Percent, Receipt, FolderKanban } from "lucide-react"
+import { formatarMoeda, type Orcamento } from "@/hooks/use-orcamentos"
+
+export function DashboardCards({ orcamentos, analise: a }: { orcamentos: Orcamento[]; analise: any }) {
+  const vendas = orcamentos.filter((o) => o.status === "aprovado" || o.status === "pago")
+  const totalVendido = vendas.reduce((soma, o) => soma + o.total, 0)
+
+  const cards = [
+    { titulo: "Vendido no mês", valor: formatarMoeda(a.vendidoMes), detalhe: `${formatarMoeda(a.orcadoMes)} orçados este mês`, icone: DollarSign },
+    {
+      titulo: "Conversão",
+      valor: a.funil.conversao === null ? "—" : `${Math.round(a.funil.conversao * 100)}%`,
+      detalhe: `${vendas.length} vendas de ${vendas.length + a.funil.recusado} respondidos`,
+      icone: Percent,
+    },
+    { titulo: "Ticket médio", valor: formatarMoeda(vendas.length ? totalVendido / vendas.length : 0), detalhe: "por venda fechada", icone: Receipt },
+    { titulo: "Orçamentos", valor: String(orcamentos.length), detalhe: `${a.funil.enviado} aguardando resposta`, icone: FolderKanban },
+  ]
+
   return (
     <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-          <CardTitle className="text-sm font-medium">Faturamento Total</CardTitle>
-          <DollarSign className="h-4 w-4 text-muted-foreground" />
-        </CardHeader>
-        <CardContent>
-          <div className="text-2xl font-bold">R$ 45.231,89</div>
-          <p className="text-xs text-muted-foreground">+20.1% em relação ao mês anterior</p>
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-          <CardTitle className="text-sm font-medium">Projetos Ativos</CardTitle>
-          <FolderKanban className="h-4 w-4 text-muted-foreground" />
-        </CardHeader>
-        <CardContent>
-          <div className="text-2xl font-bold">12</div>
-          <p className="text-xs text-muted-foreground">+2 novos projetos este mês</p>
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-          <CardTitle className="text-sm font-medium">Clientes</CardTitle>
-          <Users className="h-4 w-4 text-muted-foreground" />
-        </CardHeader>
-        <CardContent>
-          <div className="text-2xl font-bold">24</div>
-          <p className="text-xs text-muted-foreground">+4 novos clientes este mês</p>
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-          <CardTitle className="text-sm font-medium">Horas Trabalhadas</CardTitle>
-          <Clock className="h-4 w-4 text-muted-foreground" />
-        </CardHeader>
-        <CardContent>
-          <div className="text-2xl font-bold">320h</div>
-          <p className="text-xs text-muted-foreground">+12% em relação ao mês anterior</p>
-        </CardContent>
-      </Card>
+      {cards.map(({ titulo, valor, detalhe, icone: Icone }) => (
+        <Card key={titulo}>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">{titulo}</CardTitle>
+            <Icone className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-3xl font-semibold tracking-tight">{valor}</div>
+            <p className="text-xs text-muted-foreground">{detalhe}</p>
+          </CardContent>
+        </Card>
+      ))}
     </div>
   )
 }

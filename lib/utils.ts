@@ -25,23 +25,17 @@ const dayOfWeekMapping: { [key: number]: keyof WorkDays } = {
   6: 'sabado',
 };
 
-export function calculateWorkingDaysInCurrentMonth(workDays: WorkDays): number {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = now.getMonth();
-  const daysInMonth = new Date(year, month + 1, 0).getDate();
-
+// Média de dias trabalhados por mês ao longo do ano: o custo-hora não muda entre fevereiro e março.
+// shortcut: não desconta feriados nem férias; o "% de horas faturáveis" da calculadora cobre essa folga.
+export function diasUteisMediosPorMes(workDays: WorkDays): number {
+  const year = new Date().getFullYear();
   let workingDaysCount = 0;
 
-  for (let day = 1; day <= daysInMonth; day++) {
-    const currentDate = new Date(year, month, day);
-    const dayOfWeek = currentDate.getDay();
-    const dayName = dayOfWeekMapping[dayOfWeek];
-
-    if (workDays[dayName]) {
+  for (let d = new Date(year, 0, 1); d.getFullYear() === year; d.setDate(d.getDate() + 1)) {
+    if (workDays[dayOfWeekMapping[d.getDay()]]) {
       workingDaysCount++;
     }
   }
 
-  return workingDaysCount;
+  return Math.round((workingDaysCount / 12) * 10) / 10;
 }

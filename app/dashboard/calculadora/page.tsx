@@ -2,6 +2,7 @@
 
 import type React from "react"
 import { useState, useCallback, useMemo, useEffect } from "react"
+import { toast } from "sonner"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -30,12 +31,12 @@ import { Badge } from "@/components/ui/badge"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { ThemeToggle } from "@/components/calculadora-01/theme-toggle"
-import { FinancialCharts } from "@/components/calculadora-01/financial-charts"
-import { TaxCalculator } from "@/components/calculadora-01/tax-calculator"
 import { BoletoGenerator } from "@/components/calculadora-01/boleto-generator"
 import { PaymentMethodSelector } from "@/components/calculadora-01/payment-method-selector"
 import { stateAuth, apiFetch } from "@/app/src/services/estadoAuth"
 import { calcularPreco, MARGEM_MAXIMA } from "@/app/src/services/preco"
+import { aliquotaSimples, LIMITE_MEI, LIMITE_SIMPLES, FATOR_R_MINIMO } from "@/app/src/services/simples"
+import { TIPOS_SERVICO } from "@/app/src/services/perfil"
 import { DateRangeSelector } from "@/components/calculadora-01/calendario"
 import OrcamentoDetalhado from "@/components/calculadora/OrcamentoDetalhado"
 import { Checkbox } from "@/components/ui/checkbox";
@@ -44,11 +45,17 @@ import html2canvas from "html2canvas";
 import PrintableQuote from "@/components/calculadora/PrintableQuote";
 import { MaoDeObra } from "@/components/mao-de-obra";
 import { useRef } from "react";
-import { calculateWorkingDaysInCurrentMonth } from "@/lib/utils";
+import { diasUteisMediosPorMes } from "@/lib/utils";
 //import { DateRangeSelector} from "@/components/calculadora-01/DateRangeSelector";
 
 
 
+
+// "Salário", "salario", "Pró-labore", "pro labore"...: compara sem acento, hífen nem maiúscula.
+const ehSalario = (descricao: string) =>
+  /salario|pro ?labore/.test(descricao.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/-/g, " ").toLowerCase())
+
+const novoNumeroOrdem = () => `OS-${Date.now().toString().slice(-6)}`
 
 interface ServiceItem {
   id: string
@@ -135,6 +142,20 @@ interface QuoteData {
   custosVariaveis: VariableCost[]
   margemLucro: number
   impostos: number
+  // Perfil tributário (ME): define a alíquota efetiva do Simples. Opcionais porque dados antigos do localStorage não têm.
+  anexo?: string
+  rbt12?: number
+  folha12?: number
+  taxasPct?: number
+  regime?: 'MEI' | 'ME'
+  // Parte do tempo vai para vendas, administração e retrabalho, que ninguém paga: o custo fixo é dividido só pelas horas cobradas.
+  pctFaturavel?: number
+  // Mão de obra escolhida e horas do projeto: se sumirem ao recarregar, o orçamento sai sem o salário, sem aviso.
+  maoDeObraHora?: number
+  maoDeObraNome?: string
+  duracaoProjeto?: number
+  // Preço que o concorrente cobra pelo mesmo serviço (opcional): compara com o mínimo e o ideal.
+  precoMercado?: number
   totalHours: number
   incluirSalarios: boolean
   itens: ServiceItem[]
@@ -288,7 +309,6 @@ function ServiceQuoteGeneratorContent() {
   const [error, setError] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
-  const [regimeTributario, setRegimeTributario] = useState<'MEI' | 'ME'>('ME');
 
   const [workDays, setWorkDays] = useState({
     segunda: true,
@@ -357,6 +377,7 @@ function ServiceQuoteGeneratorContent() {
       id_client: '',
       nome: '',
       cpf: '',
+      cnpj: '',
       telefone: '',
       email: '',
       endereco_rua: '',
@@ -366,7 +387,7 @@ function ServiceQuoteGeneratorContent() {
       endereco_cep: '',
       observacoes: '',
     },
-    numeroOrdem: `OS-${Date.now().toString().slice(-6)}`,
+    numeroOrdem: '', // gerado no navegador (useEffect abaixo): Date.now() aqui dava erro de hidratação
     data: new Date().toISOString().split('T')[0],
     dataEntrega: '',
     descricaoServico: '',
@@ -378,10 +399,6 @@ function ServiceQuoteGeneratorContent() {
       endereco: { rua: '', numero: '', cidade: '', estado: '' },
     },
     horasTrabalhadasMes: 0,
-    selectedDays: Array(7).fill(false),
-    hoursPerDay: 8,
-    dataInicio: '',
-    dataFim: '',
     totalHours: 0,
     custosFixos: [
       { id: '1', descricao: 'Aluguel/Financiamento', valor: 0 },
@@ -390,6 +407,10 @@ function ServiceQuoteGeneratorContent() {
     custosVariaveis: [],
     margemLucro: 30,
     impostos: 0,
+    anexo: 'III',
+    rbt12: 0,
+    folha12: 0,
+    taxasPct: 0,
     incluirSalarios: true,
     itens: [],
     formaPagamento: '',
@@ -398,12 +419,22 @@ function ServiceQuoteGeneratorContent() {
     condicoesPersonalizadas: '',
   });
 
+  // Ficam dentro de `dados` para sobreviver ao recarregar a página (localStorage) e irem junto no orçamento salvo.
+  const regimeTributario = dados.regime ?? 'ME'
+  const setRegimeTributario = (regime: 'MEI' | 'ME') => setDados((prev) => ({ ...prev, regime }))
+  const pctFaturavel = dados.pctFaturavel ?? 70
+  const setPctFaturavel = (pct: number) => setDados((prev) => ({ ...prev, pctFaturavel: pct }))
+  const maoDeObraHora = dados.maoDeObraHora ?? 0
+  const duracaoProjeto = dados.duracaoProjeto ?? 40
+  const setDuracaoProjeto = (horas: number) => setDados((prev) => ({ ...prev, duracaoProjeto: horas }))
+
+  // Carrega UMA vez e só depois grava: um segundo carregamento lia os dados já sobrescritos pelos valores padrão.
   useEffect(() => {
     const saved = localStorage.getItem('calculadoraDados');
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
-        setDados(parsed);
+        setDados((prev) => ({ ...prev, ...parsed }));
       } catch (error) {
         console.error('Erro ao carregar dados do localStorage:', error);
       }
@@ -415,24 +446,12 @@ function ServiceQuoteGeneratorContent() {
   }, [dados]);
 
   useEffect(() => {
-    const daysPerMonthValue = calculateWorkingDaysInCurrentMonth(workDays);
-    const totalHoursMonthValue = parseFloat((fixedCostsHoursPerDay * daysPerMonthValue).toFixed(2));
+    const daysPerMonthValue = diasUteisMediosPorMes(workDays);
+    const totalHoursMonthValue = parseFloat((fixedCostsHoursPerDay * daysPerMonthValue * pctFaturavel / 100).toFixed(1));
 
     setDaysPerMonth(daysPerMonthValue);
     setTotalHoursMonth(totalHoursMonthValue);
-  }, [workDays, fixedCostsHoursPerDay]);
-  
-  useEffect(() => {
-    const saved = localStorage.getItem('calculadoraDados');
-    if (saved) {
-      setDados(JSON.parse(saved));
-    }
-  }, []);
-  
-  // Persistir dados no localStorage
-  useEffect(() => {
-    localStorage.setItem('calculadoraDados', JSON.stringify(dados));
-  }, [dados]);
+  }, [workDays, fixedCostsHoursPerDay, pctFaturavel]);
 
   useEffect(() => {
     if (formDataEmpresas.state) {
@@ -460,26 +479,10 @@ function ServiceQuoteGeneratorContent() {
     }
   }, [formDataClient.endereco_estado]);
 
-  const [impostosDetalhados, setImpostosDetalhados] = useState({
-    total: 0,
-    breakdown: {
-      simples: 0,
-      iss: 0,
-      pis: 0,
-      cofins: 0,
-      irpj: 0,
-      csll: 0,
-      total: 0,
-      regime: "simples",
-    },
-  })
-
   const [salarioDesejado, setSalarioDesejado] = useState(5000);
-  const [duracaoProjeto, setDuracaoProjeto] = useState(40);
   const [valorHora, setValorHora] = useState(0);
   const [selectedDays, setSelectedDays] = useState([false, true, true, true, true, true, false]); // Mon-Fri
   const [hoursPerDay, setHoursPerDay] = useState(8);
-  const [maoDeObraHora, setMaoDeObraHora] = useState(0);
 
   useEffect(() => {
     const weeklyHours = selectedDays.filter(Boolean).length * hoursPerDay;
@@ -559,7 +562,6 @@ function ServiceQuoteGeneratorContent() {
   const fetchEmpresas = async () => {
     try {
       const userId = await stateAuth();
-      console.log("fetchEmpresas:", userId),
       setLoading(true)
       const response = await apiFetch('/dashboard/api/empresas',{
         headers: {
@@ -644,10 +646,8 @@ function ServiceQuoteGeneratorContent() {
     setError(null);
 
     try {
-      console.log("handleSaveEmpresas")
       setIsLoading(true);
       const userId = await stateAuth();
-      console.log("userId retornado por stateAuth:", userId);
       if (!userId) {
         throw new Error('Usuário não autenticado');
       }
@@ -679,7 +679,6 @@ function ServiceQuoteGeneratorContent() {
 
       if (!response.ok) {
         const errorData = await response.json();
-        console.log("Erro retornado pelo servidor:", errorData);
         throw new Error(errorData.error || 'Falha ao salvar empresa');
       }
 
@@ -715,11 +714,38 @@ function ServiceQuoteGeneratorContent() {
     (empresaId: string) => {
       const empresa = empresasCadastradas.find((e) => e.id_company === empresaId)
       if (empresa) {
+        // Os custos fixos cadastrados em Empresas são a fonte única (a mesma do ponto de equilíbrio na Home).
+        const cadastrados = ((empresa as any).custosFixos ?? []).map((c: any) => ({
+          id: c.id_custo_fixo,
+          descricao: c.descricao,
+          valor: Number(c.valor) || 0,
+        }))
         setDados((prev) => ({
           ...prev,
           empresaSelecionada: empresaId,
           empresa: empresa,
+          custosFixos: cadastrados.length ? cadastrados : prev.custosFixos,
         }))
+        // Perfil financeiro da empresa (se existir) preenche impostos, taxas e horas: o usuário não redigita nada.
+        apiFetch(`/dashboard/api/empresas/${empresaId}/perfil`)
+          .then((r) => (r.ok ? r.json() : null))
+          .then((r) => {
+            if (!r?.existe) return
+            const p = r.perfil
+            setDados((prev) => ({
+              ...prev,
+              regime: p.regime,
+              anexo: TIPOS_SERVICO[p.tipoServico as keyof typeof TIPOS_SERVICO]?.anexo ?? prev.anexo,
+              rbt12: p.rbt12,
+              folha12: (p.proLabore + p.salarios) * 12,
+              taxasPct: p.taxasPct + p.comissaoPct + p.inadimplenciaPct + p.reservaPct,
+              pctFaturavel: p.pctFaturavel,
+              margemLucro: p.margemPct,
+            }))
+            setFixedCostsHoursPerDay(p.horasDia)
+            toast.success("Dados do Perfil Financeiro aplicados.")
+          })
+          .catch(() => {})
       }
     },
     [empresasCadastradas], // Dependência: recalcula se a lista de empresas mudar
@@ -747,7 +773,6 @@ function ServiceQuoteGeneratorContent() {
     const fetchClient = async () => {
       try {
         const userId = await stateAuth();
-        console.log("fetchClient:", userId),
         setLoading(true)
         const response = await apiFetch('/dashboard/api/client',{
           headers:{
@@ -831,6 +856,7 @@ function ServiceQuoteGeneratorContent() {
         setFormDataClient({
           nome: '',
           cpf: '',
+          cnpj: '',
           telefone: '',
           email: '',
           endereco_rua: '',
@@ -1038,19 +1064,24 @@ function ServiceQuoteGeneratorContent() {
 
   const handleRegimeTributarioChange = useCallback((value: "MEI" | "ME") => {
     setRegimeTributario(value)
-    const impostoRate = value === "MEI" ? 0 : 8 // 0 for MEI (fixed), 8% for ME
-    setDados((prev) => ({
-      ...prev,
-      impostos: impostoRate,
-    }))
   }, [])
+
+  // MEI não paga imposto por venda (o DAS é mensal e entra nos custos fixos); ME usa a alíquota efetiva do Simples.
+  const simples = useMemo(
+    () => aliquotaSimples({ anexo: dados.anexo, rbt12: dados.rbt12, folha12: dados.folha12 }),
+    [dados.anexo, dados.rbt12, dados.folha12],
+  )
+  const impostoPct = regimeTributario === 'MEI' ? 0 : simples.aliquota
+  useEffect(() => {
+    setDados((prev) => (prev.impostos === impostoPct ? prev : { ...prev, impostos: impostoPct }))
+  }, [impostoPct])
 
   // Financial Calculations with salary inclusion logic - Memoizadas para performance
   const calcularTotalCustosFixos = useMemo(() => {
     return dados.custosFixos.reduce((total, custo) => {
       if (
         !dados.incluirSalarios &&
-        (custo.descricao.toLowerCase().includes("salário") || custo.descricao.toLowerCase().includes("pró-labore"))
+        ehSalario(custo.descricao)
       ) {
         return total
       }
@@ -1089,11 +1120,11 @@ function ServiceQuoteGeneratorContent() {
   const preco = useMemo(() => calcularPreco({
     custo: calcularSubtotalGeral,
     margem: dados.margemLucro,
-    impostoPct: dados.impostos,
-    impostoFixo: regimeTributario === 'MEI' ? 80 : null,
+    impostoPct,
+    taxasPct: dados.taxasPct,
     desconto: dados.desconto,
     acrescimos: dados.acrescimos,
-  }), [calcularSubtotalGeral, dados.margemLucro, dados.impostos, regimeTributario, dados.desconto, dados.acrescimos])
+  }), [calcularSubtotalGeral, dados.margemLucro, impostoPct, dados.taxasPct, dados.desconto, dados.acrescimos])
 
   // calcularLucro = preço de venda sem impostos (custo + lucro); lucroReal = só o lucro.
   const calcularLucro = preco.precoSemImposto
@@ -1122,26 +1153,6 @@ function ServiceQuoteGeneratorContent() {
       return new Date(data).toLocaleDateString("pt-BR")
     } catch (error) {
       return data
-    }
-  }, [])
-
-  // Handler para mudança de impostos com validação
-  const handleTaxChange = useCallback((totalTax: number, breakdown: any) => {
-    // Validação dos valores recebidos
-    if (typeof totalTax === "number" && isFinite(totalTax) && breakdown && typeof breakdown === "object") {
-      setImpostosDetalhados({
-        total: totalTax,
-        breakdown: {
-          simples: breakdown.simples || 0,
-          iss: breakdown.iss || 0,
-          pis: breakdown.pis || 0,
-          cofins: breakdown.cofins || 0,
-          irpj: breakdown.irpj || 0,
-          csll: breakdown.csll || 0,
-          total: breakdown.total || 0,
-          regime: breakdown.regime || "simples",
-        },
-      })
     }
   }, [])
 
@@ -1186,12 +1197,24 @@ function ServiceQuoteGeneratorContent() {
     pdf.save(`orcamento-${dados.numeroOrdem || 'sem-numero'}.pdf`);
   }, [dados]);
 
+  useEffect(() => {
+    setDados((prev) => (prev.numeroOrdem ? prev : { ...prev, numeroOrdem: novoNumeroOrdem() }));
+  }, []);
+
   const handleSaveOrcamento = async () => {
     if (!dados.empresa.id_company || !dados.cliente.id_client) {
       setError("Por favor, selecione uma empresa e um cliente antes de salvar.");
-      // Adicionar um toast aqui seria uma boa melhoria
+      toast.error("Selecione uma empresa e um cliente antes de salvar.");
       return;
     }
+    if (calcularTotalFinal <= 0) {
+      toast.error("O total está R$ 0,00: adicione itens na aba Serviço antes de salvar.");
+      return;
+    }
+    if (preco.prejuizo && !confirm(`Este orçamento dá prejuízo (abaixo de ${formatarMoeda(preco.precoMinimo)}). Salvar mesmo assim?`)) {
+      return;
+    }
+    if (isSaving) return; // evita salvar duas vezes com cliques seguidos
 
     setIsSaving(true);
     setError(null);
@@ -1200,6 +1223,20 @@ function ServiceQuoteGeneratorContent() {
       const payload = {
         ...dados,
         totalFinal: calcularTotalFinal,
+        // Resumo do cálculo: alimenta ponto de equilíbrio e alertas na Home.
+        resumo: {
+          custoFixo: calcularCustoHora * duracaoProjeto,
+          custoVariavel: calcularTotalCustosVariaveis + calcularSubtotalItens,
+          // Mão de obra é salário mensal: a Home soma maoDeObraHora × horasMes aos custos fixos do ponto de equilíbrio.
+          custoMaoDeObra: maoDeObraHora * duracaoProjeto,
+          maoDeObraHora,
+          horasMes: totalHoursMonth,
+          impostos: preco.impostos,
+          taxas: preco.taxas,
+          lucro: preco.lucro,
+          precoMinimo: preco.precoMinimo,
+          horas: duracaoProjeto,
+        },
       };
 
       const response = await apiFetch('/api/dashboard/orcamentos', {
@@ -1215,14 +1252,14 @@ function ServiceQuoteGeneratorContent() {
         throw new Error(errorData.error || 'Falha ao salvar o orçamento.');
       }
 
-      const savedOrcamento = await response.json();
-      console.log('Orçamento salvo com sucesso:', savedOrcamento);
-      // Adicionar um toast de sucesso aqui
+      toast.success(`Orçamento ${dados.numeroOrdem} salvo! Veja em Projetos.`);
+      // Próximo orçamento já ganha outro número, para não repetir o que acabou de ser salvo.
+      setDados((prev) => ({ ...prev, numeroOrdem: novoNumeroOrdem() }));
 
     } catch (err: any) {
       console.error('Erro ao salvar orçamento:', err);
       setError(err.message || 'Ocorreu um erro desconhecido.');
-      // Adicionar um toast de erro aqui
+      toast.error(err.message || 'Ocorreu um erro desconhecido.');
     } finally {
       setIsSaving(false);
     }
@@ -1235,7 +1272,7 @@ function ServiceQuoteGeneratorContent() {
       <div className=" mb-6 text-center">
         {/* titulo */}
         <h1 className="text-4xl font-bold text-foreground flex items-center justify-center gap-3">
-              <Calculator className="h-10 w-10 text-purple-600" />
+              <Calculator className="h-10 w-10 text-primary" />
               Gerador Profissional de Orçamentos
         </h1>
         <p className="text-muted-foreground mt-2 text-lg">
@@ -1511,7 +1548,7 @@ function ServiceQuoteGeneratorContent() {
                               {empresasCadastradas.map((empresa) => (
                                 <SelectItem className="flex bg-background m-1 rounded-lg" key={empresa.id_company} value={empresa.id_company}>
                                   <div className="flex items-center gap-2">
-                                    <div className="bg-purple-600 text-white text-xs font-bold w-6 h-6 flex items-center justify-center rounded">
+                                    <div className="bg-primary text-white text-xs font-bold w-6 h-6 flex items-center justify-center rounded">
                                       {empresa.logoChar}
                                     </div>
                                     <div>
@@ -1948,22 +1985,91 @@ function ServiceQuoteGeneratorContent() {
                               </SelectContent>
                             </Select>
 
+                            <div className="mt-2 space-y-2">
+                              <TooltipHelper content="Quanto a empresa faturou nos últimos 12 meses (RBT12). Define a faixa do Simples e o limite do MEI.">
+                                <Label htmlFor="rbt12">Faturamento dos últimos 12 meses</Label>
+                              </TooltipHelper>
+                              <CurrencyInput
+                                id="rbt12"
+                                value={dados.rbt12 ?? 0}
+                                onChange={(v) => setDados((prev) => ({ ...prev, rbt12: v }))}
+                                placeholder="R$ 0,00"
+                              />
+                            </div>
+
                             {regimeTributario === 'ME' && (
-                                <div className="mt-2">
-                                    <Label htmlFor="impostos">Impostos (%)</Label>
-                                    <NumberInput
-                                        value={dados.impostos}
-                                        onChange={(newValue) => setDados((prev) => ({ ...prev, impostos: newValue }))}
-                                    />
+                              <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                <div>
+                                  <TooltipHelper content="Pergunte ao contador. Comércio: I. Indústria: II. Muitos serviços (consultoria, TI, engenharia, design...) dependem do Fator R: escolha 'Serviço com Fator R' e o app decide entre III e V pela folha.">
+                                    <Label htmlFor="anexo">Anexo do Simples</Label>
+                                  </TooltipHelper>
+                                  <Select value={dados.anexo ?? 'III'} onValueChange={(v) => setDados((prev) => ({ ...prev, anexo: v }))}>
+                                    <SelectTrigger id="anexo"><SelectValue /></SelectTrigger>
+                                    <SelectContent className="bg-background">
+                                      <SelectItem value="I">Anexo I (comércio)</SelectItem>
+                                      <SelectItem value="II">Anexo II (indústria)</SelectItem>
+                                      <SelectItem value="R">Serviço com Fator R (III ou V)</SelectItem>
+                                      <SelectItem value="III">Anexo III (serviços)</SelectItem>
+                                      <SelectItem value="IV">Anexo IV (serviços)</SelectItem>
+                                      <SelectItem value="V">Anexo V (serviços)</SelectItem>
+                                    </SelectContent>
+                                  </Select>
                                 </div>
+                                <div>
+                                  <TooltipHelper content="Salários + pró-labore + encargos pagos nos últimos 12 meses. Se for 28% ou mais do faturamento (Fator R), o Anexo V paga como Anexo III.">
+                                    <Label htmlFor="folha12">Folha dos últimos 12 meses</Label>
+                                  </TooltipHelper>
+                                  <CurrencyInput
+                                    id="folha12"
+                                    value={dados.folha12 ?? 0}
+                                    onChange={(v) => setDados((prev) => ({ ...prev, folha12: v }))}
+                                    placeholder="R$ 0,00"
+                                  />
+                                </div>
+                              </div>
                             )}
 
-                            <p className="text-xs text-gray-500 mt-1">
-                              Imposto a ser calculado:{" "}
-                              <strong>
-                                {regimeTributario === 'MEI' ? formatarMoeda(80) : `${dados.impostos}% sobre o faturamento`}
-                              </strong>
+                            <div className="mt-2">
+                              <TooltipHelper content="Taxa da maquininha/parcelamento, comissão, calote e reserva: tudo que sai do valor recebido. Vem preenchido do Perfil Financeiro.">
+                                <Label htmlFor="taxas">Taxas sobre a venda (%)</Label>
+                              </TooltipHelper>
+                              <Input
+                                id="taxas"
+                                type="number"
+                                min={0}
+                                max={50}
+                                step={0.01}
+                                value={dados.taxasPct ?? 0}
+                                onChange={(e) => setDados((prev) => ({ ...prev, taxasPct: Math.min(Math.max(Number(e.target.value) || 0, 0), 50) }))}
+                              />
+                            </div>
+
+                            <p className="text-xs text-gray-500 mt-2">
+                              {regimeTributario === 'MEI' ? (
+                                <>Imposto por venda: <strong>nenhum</strong>. Lance o boleto mensal do DAS nos <strong>Custos Fixos</strong>.</>
+                              ) : (
+                                <>
+                                  Alíquota efetiva: <strong>{simples.aliquota.toLocaleString('pt-BR')}%</strong> sobre o valor cobrado
+                                  {' '}(Anexo {simples.anexoAplicado}, faixa {simples.faixa}
+                                  {simples.fatorR !== null && <>, Fator R {(simples.fatorR * 100).toFixed(1)}%</>})
+                                </>
+                              )}
                             </p>
+                            {regimeTributario === 'ME' && dados.anexo === 'R' && simples.anexoAplicado === 'V' && (dados.rbt12 ?? 0) > 0 && (
+                              <p className="text-xs text-amber-500 mt-1">
+                                Com a folha em {(FATOR_R_MINIMO * 100).toFixed(0)}% do faturamento você pagaria pelo Anexo III, que é mais barato. Vale conversar com o contador.
+                              </p>
+                            )}
+                            {regimeTributario === 'ME' && (dados.rbt12 ?? 0) > LIMITE_SIMPLES && (
+                              <p className="text-xs text-red-500 mt-1">
+                                Faturamento acima de {formatarMoeda(LIMITE_SIMPLES)} por ano: a empresa sai do Simples Nacional. O cálculo de imposto aqui deixa de valer; procure o contador.
+                              </p>
+                            )}
+                            {regimeTributario === 'MEI' && (dados.rbt12 ?? 0) > LIMITE_MEI && (
+                              <p className="text-xs text-red-500 mt-1">
+                                Faturamento acima do limite do MEI ({formatarMoeda(LIMITE_MEI)} por ano): risco de desenquadramento. Procure o contador.
+                              </p>
+                            )}
                           </div>
                         </div>
                       </CardContent>
@@ -2015,21 +2121,32 @@ function ServiceQuoteGeneratorContent() {
                               onChange={(e) => setFixedCostsHoursPerDay(Number(e.target.value))}
                             />
                           </div>
+                          <div className="space-y-2 mt-4">
+                            <TooltipHelper content="Das horas trabalhadas, quantas viram cobrança? Vendas, administração, retrabalho, férias e feriados não são pagos. O normal é de 60% a 70%.">
+                              <Label htmlFor="pct-faturavel">Horas faturáveis (%)</Label>
+                            </TooltipHelper>
+                            <Input
+                              id="pct-faturavel"
+                              type="number"
+                              min={10}
+                              max={100}
+                              value={pctFaturavel}
+                              onChange={(e) => setPctFaturavel(Math.min(Math.max(Number(e.target.value) || 0, 10), 100))}
+                            />
+                          </div>
                           <div className="grid grid-cols-2 gap-4 mt-3 mb-4">
                             <div className="text-center">
-                              <p className="text-sm text-muted-foreground">Dias/mês</p>
-                              <p className="text-xl font-bold">{daysPerMonth}</p>
+                              <p className="text-sm text-muted-foreground">Dias/mês (média do ano)</p>
+                              <p className="text-xl font-bold">{daysPerMonth.toLocaleString('pt-BR')}</p>
                             </div>
                             <div className="text-center">
-                              <p className="text-sm text-muted-foreground">Horas/mês</p>
-                              <p className="text-xl font-bold">{totalHoursMonth}h</p>
+                              <p className="text-sm text-muted-foreground">Horas faturáveis/mês</p>
+                              <p className="text-xl font-bold">{totalHoursMonth.toLocaleString('pt-BR')}h</p>
                             </div>
                           </div>
                         <div className="space-y-3">
                           {dados.custosFixos.map((custo) => {
-                            const isSalario =
-                              custo.descricao.toLowerCase().includes("salário") ||
-                              custo.descricao.toLowerCase().includes("pró-labore");
+                            const isSalario = ehSalario(custo.descricao);
                             const isExcluded = !dados.incluirSalarios && isSalario;
 
                             return (
@@ -2291,7 +2408,7 @@ function ServiceQuoteGeneratorContent() {
                         </CardContent>
                       </Card>
 
-                      <MaoDeObra onLaborSelect={(labor) => setMaoDeObraHora(labor.valor_hora)} />
+                      <MaoDeObra onLaborSelect={(labor) => setDados((prev) => ({ ...prev, maoDeObraHora: labor.valor_hora, maoDeObraNome: labor.nome }))} />
 
                   </TabsContent>
                     
@@ -2385,7 +2502,7 @@ function ServiceQuoteGeneratorContent() {
                             <TooltipHelper content="Preço base antes de descontos e acréscimos">
                               <p className="text-sm text-gray-600">Preço Base</p>
                             </TooltipHelper>
-                            <p className="text-xl font-bold text-purple-600">
+                            <p className="text-xl font-bold text-primary">
                               {formatarMoeda(calcularLucro + calcularImpostos)}
                             </p>
                           </CardContent>
@@ -2412,7 +2529,6 @@ function ServiceQuoteGeneratorContent() {
                           />
                         </CardContent>
                       </Card>
-                      {/* 
                       <Card>
                         <CardHeader>
                           <CardTitle>Ajustes</CardTitle>
@@ -2427,6 +2543,11 @@ function ServiceQuoteGeneratorContent() {
                               value={dados.desconto}
                               onChange={(newValue) => setDados((prev) => ({ ...prev, desconto: newValue }))}
                             />
+                            <p className={`text-xs mt-1 ${preco.prejuizo ? "text-red-500" : "text-muted-foreground"}`}>
+                              {preco.prejuizo
+                                ? `Com esse desconto o orçamento dá prejuízo. O máximo sem prejuízo é ${formatarMoeda(Math.max(calcularTotalFinal + (dados.desconto || 0) - preco.precoMinimo, 0))}.`
+                                : `Você pode descontar até ${formatarMoeda(Math.max(calcularTotalFinal + (dados.desconto || 0) - preco.precoMinimo, 0))} sem ter prejuízo.`}
+                            </p>
                           </div>
                           <div>
                             <TooltipHelper content="Valores extras a serem adicionados (urgência, complexidade, etc.)">
@@ -2438,28 +2559,22 @@ function ServiceQuoteGeneratorContent() {
                               onChange={(newValue) => setDados((prev) => ({ ...prev, acrescimos: newValue }))}
                             />
                           </div>
+                          <div>
+                            <TooltipHelper content="Quanto o concorrente cobra por este mesmo serviço. Opcional: serve para comparar com o seu preço mínimo e ideal.">
+                              <Label htmlFor="precoMercado">Preço de mercado (opcional)</Label>
+                            </TooltipHelper>
+                            <CurrencyInput
+                              id="precoMercado"
+                              value={dados.precoMercado ?? 0}
+                              onChange={(newValue) => setDados((prev) => ({ ...prev, precoMercado: newValue }))}
+                            />
+                          </div>
                         </CardContent>
                       </Card>
-                      */}
                     </div>
 
                   </TabsContent>
 
-                  <TabsContent value="taxes" className="space-y-6">
-                    <TaxCalculator receitaBruta={calcularTotalFinal} onTaxChange={handleTaxChange} />
-                  </TabsContent>
-
-                  <TabsContent value="analytics" className="space-y-6">
-                    <FinancialCharts
-                      custosFixos={calcularTotalCustosFixos}
-                      custosVariaveis={calcularTotalCustosVariaveis}
-                      margemLucro={dados.margemLucro}
-                      receitaLiquida={calcularTotalFinal}
-                      impostos={impostosDetalhados.total}
-                    />
-
-                    
-                  </TabsContent>
 {/* boletos 
                   <TabsContent value="boletos" className="space-y-6">
                     <BoletoGenerator
@@ -2486,7 +2601,6 @@ function ServiceQuoteGeneratorContent() {
                       gerarPDF={gerarPDF}
                       
                       handleSaveOrcamento={handleSaveOrcamento}
-                      custosFixos={dados.custosFixos}
                     />
                     {/* Financial Summary */}
                     <Alert className="mt-6">
@@ -2502,14 +2616,72 @@ function ServiceQuoteGeneratorContent() {
                             <span className="text-green-600">{formatarMoeda(lucroReal)}</span>
                           </div>
                           <div className="flex justify-between">
-                            <strong>Margem de Lucro:</strong>
-                            <span>{dados.margemLucro}%</span>
+                            <strong>Margem Real:</strong>
+                            <span className={preco.prejuizo ? "text-red-500 font-bold" : ""}>
+                              {preco.margemReal.toFixed(1).replace('.', ',')}%
+                            </span>
                           </div>
                           <div className="flex justify-between">
                             <strong>Preço Final:</strong>
-                            <span className="text-purple-600 font-bold">{formatarMoeda(calcularTotalFinal)}</span>
+                            <span className="text-primary font-bold">{formatarMoeda(calcularTotalFinal)}</span>
                           </div>
+                          <div className="flex justify-between">
+                            <strong>Impostos ({impostoPct.toLocaleString('pt-BR')}%):</strong>
+                            <span>{formatarMoeda(calcularImpostos)}</span>
+                          </div>
+                          {preco.taxas > 0 && (
+                            <div className="flex justify-between">
+                              <strong>Taxas da venda:</strong>
+                              <span>{formatarMoeda(preco.taxas)}</span>
+                            </div>
+                          )}
+                          <div className="flex justify-between">
+                            <strong>Preço Mínimo:</strong>
+                            <span>{formatarMoeda(preco.precoMinimo)}</span>
+                          </div>
+                          <div className="flex justify-between">
+                            <strong>Preço Ideal:</strong>
+                            <span>{formatarMoeda(calcularTotalFinal + (dados.desconto || 0))}</span>
+                          </div>
+                          <div className="flex justify-between">
+                            <TooltipHelper content="Quanto dá para descontar do preço ideal sem ter prejuízo (lucro zero).">
+                              <strong>Desconto Máximo:</strong>
+                            </TooltipHelper>
+                            <span>{formatarMoeda(Math.max(calcularTotalFinal + (dados.desconto || 0) - preco.precoMinimo, 0))}</span>
+                          </div>
+                          {(dados.precoMercado ?? 0) > 0 && (
+                            <div className="flex justify-between">
+                              <strong>Preço de Mercado:</strong>
+                              <span>{formatarMoeda(dados.precoMercado!)}</span>
+                            </div>
+                          )}
                         </div>
+                        {(dados.precoMercado ?? 0) > 0 && (
+                          <div className={`text-xs mt-2 ${dados.precoMercado! < preco.precoMinimo ? "text-red-500" : "text-muted-foreground"}`}>
+                            {dados.precoMercado! < preco.precoMinimo
+                              ? `O mercado cobra menos que o seu preço mínimo: não dá para competir só no preço. Mostre o que você entrega a mais ou reduza custos.`
+                              : calcularTotalFinal > dados.precoMercado! * 1.2
+                                ? `Seu preço está ${Math.round((calcularTotalFinal / dados.precoMercado! - 1) * 100)}% acima do mercado. Se perder vendas por preço, dá para baixar até ${formatarMoeda(Math.max(preco.precoMinimo, dados.precoMercado!))} sem prejuízo.`
+                                : calcularTotalFinal < dados.precoMercado!
+                                  ? `Seu preço está abaixo do mercado: há espaço para cobrar até ${formatarMoeda(dados.precoMercado!)}.`
+                                  : "Seu preço está na faixa do mercado."}
+                          </div>
+                        )}
+                        <div className="text-xs text-muted-foreground mt-2">
+                          {maoDeObraHora > 0
+                            ? `Mão de obra: ${dados.maoDeObraNome ?? "selecionada"}, ${duracaoProjeto}h × ${formatarMoeda(maoDeObraHora)}/h = ${formatarMoeda(maoDeObraHora * duracaoProjeto)}`
+                            : "Nenhuma mão de obra escolhida (aba Custos): o preço não inclui salário."}
+                        </div>
+                        {preco.prejuizo && (
+                          <div className="text-sm text-red-500 font-medium mt-2">
+                            Atenção: com esse desconto o orçamento dá prejuízo. Não cobre menos que {formatarMoeda(preco.precoMinimo)}.
+                          </div>
+                        )}
+                        {maoDeObraHora > 0 && dados.custosFixos.some((c) => ehSalario(c.descricao)) && (
+                          <div className="text-xs text-amber-500 mt-2">
+                            Você tem salário/pró-labore nos Custos Fixos e também escolheu uma Mão de Obra. Se for a mesma pessoa, o salário está sendo cobrado duas vezes.
+                          </div>
+                        )}
                         {!dados.incluirSalarios && <div className="text-xs text-gray-500 mt-2">*Salários excluídos</div>}
                       </AlertDescription>
                     </Alert>

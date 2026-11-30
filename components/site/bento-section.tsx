@@ -1,6 +1,6 @@
 import { Calculator, BarChart3, MessageSquare, Clock, DollarSign, Users } from "lucide-react"
 
-const BentoCard = ({ title, description, icon: Icon }) => (
+const BentoCard = ({ title, description, icon: Icon }: { title: string; description: string; icon: React.ElementType }) => (
   <div className="overflow-hidden rounded-2xl border border-white/20 flex flex-col justify-start items-start relative">
     {/* Background with blur effect */}
     <div
@@ -50,8 +50,8 @@ export function BentoSection() {
     },
     {
       icon: MessageSquare,
-      title: "Consultor IA",
-      description: "Receba insights e recomendações personalizadas para otimizar seus projetos.",
+      title: "Decisões",
+      description: "Saúde da empresa, ponto de equilíbrio, fluxo de caixa e simulações antes de mudar preço ou contratar.",
     },
     {
       icon: Clock,

@@ -91,7 +91,6 @@ interface OrcamentoDetalhadoProps {
   formatarMoeda: (value: number) => string;
   formatarData: (date: string) => string;
   gerarPDF: () => void;
-  imprimirOrcamento: () => void;
   handleSaveOrcamento: () => void;
 }
 
@@ -116,7 +115,7 @@ const OrcamentoDetalhado: React.FC<OrcamentoDetalhadoProps> = ({
             <header className="flex flex-col sm:flex-row sm:justify-between items-center sm:items-start pb-4 border-b">
               <div className="flex items-center">
                 <div className="mr-4">
-                  <div className="bg-purple-600 text-white font-bold text-2xl w-20 h-10 flex items-center justify-center rounded">
+                  <div className="bg-primary text-white font-bold text-2xl w-20 h-10 flex items-center justify-center rounded">
                     {dados.empresa.logoChar || "XX"}
                   </div>
                 </div>
@@ -153,7 +152,7 @@ const OrcamentoDetalhado: React.FC<OrcamentoDetalhadoProps> = ({
             <section className="mt-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="border border-gray-300 rounded-md">
-                  <div className="bg-purple-600 text-white p-2 rounded-t-md font-semibold">Cliente</div>
+                  <div className="bg-primary text-white p-2 rounded-t-md font-semibold">Cliente</div>
                   <div className="p-3 text-sm text-gray-700">
                     <p>
                       <strong>Nome:</strong> {dados.cliente.nome || "Nome do Cliente"}
@@ -173,7 +172,7 @@ const OrcamentoDetalhado: React.FC<OrcamentoDetalhadoProps> = ({
                 </div>
                 
                 <div className="border border-gray-300 rounded-md">
-                  <div className="bg-purple-600 text-white p-2 rounded-t-md font-semibold">
+                  <div className="bg-primary text-white p-2 rounded-t-md font-semibold">
                     Descrição do serviço
                   </div>
                   <div className="p-3 text-sm text-gray-700">
@@ -188,7 +187,7 @@ const OrcamentoDetalhado: React.FC<OrcamentoDetalhadoProps> = ({
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse border border-gray-300">
                   <thead>
-                    <tr className="bg-purple-600 text-white">
+                    <tr className="bg-primary text-white">
                     <th className="p-2 border border-gray-300">Quantidade</th>
                     <th className="p-2 border border-gray-300">Produto utilizado ou Serviço Prestado</th>
                     <th className="p-2 text-right border border-gray-300">Preço Unitário</th>
@@ -249,7 +248,7 @@ const OrcamentoDetalhado: React.FC<OrcamentoDetalhadoProps> = ({
             <section className="mt-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
                 <div className="border border-gray-300 rounded-md h-full">
-                  <div className="bg-purple-600 text-white p-2 rounded-t-md font-semibold">Forma de pagamento</div>
+                  <div className="bg-primary text-white p-2 rounded-t-md font-semibold">Forma de pagamento</div>
                   <div className="p-3 text-sm text-gray-700">
                     <p>{dados.formaPagamento || "Forma de pagamento"}</p>
                   </div>
@@ -257,16 +256,16 @@ const OrcamentoDetalhado: React.FC<OrcamentoDetalhadoProps> = ({
 
                 <div className="space-y-2">
                   
-                  {dados.desconto > 0 && (
+                  {(dados.desconto ?? 0) > 0 && (
                     <div className="flex justify-between items-center p-2">
                       <span className="font-semibold text-gray-600">Desconto</span>
-                      <span className="text-red-600">-{formatarMoeda(dados.desconto)}</span>
+                      <span className="text-red-600">-{formatarMoeda(dados.desconto ?? 0)}</span>
                     </div>
                   )}
-                  {dados.acrescimos > 0 && (
+                  {(dados.acrescimos ?? 0) > 0 && (
                     <div className="flex justify-between items-center p-2">
                       <span className="font-semibold text-gray-600">Acréscimos</span>
-                      <span className="text-green-600">+{formatarMoeda(dados.acrescimos)}</span>
+                      <span className="text-green-600">+{formatarMoeda(dados.acrescimos ?? 0)}</span>
                     </div>
                   )}
                   <div className="flex justify-between items-center bg-gray-200 p-3 rounded-md">
@@ -281,7 +280,7 @@ const OrcamentoDetalhado: React.FC<OrcamentoDetalhadoProps> = ({
             <footer className="mt-8 pt-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-8">
                 <div className="text-center mt-8 self-end">
-                  <p className="bg-purple-600 text-white font-bold p-2 rounded">nexprice.com.br</p>
+                  <p className="bg-primary text-white font-bold p-2 rounded">nexprice.com.br</p>
                 </div>
               </div>
             </footer>
@@ -291,7 +290,7 @@ const OrcamentoDetalhado: React.FC<OrcamentoDetalhadoProps> = ({
 
       {/* Action Buttons */}
       <div className="flex justify-center gap-4 mt-6 print:hidden">
-        <Button onClick={gerarPDF} className="bg-purple-600 hover:bg-purple-700">
+        <Button onClick={gerarPDF} className="bg-primary hover:bg-primary/90">
           <Download className="h-4 w-4 mr-2" />
           Gerar PDF
         </Button>
