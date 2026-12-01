@@ -88,12 +88,13 @@ export function contasEmAberto({ lancamentos, orcamentos, hoje = new Date(), dia
  * DRE simples de um mês (AAAA-MM): receita − impostos − taxas − variáveis = margem de contribuição; − despesas = lucro.
  * Sem despesas lançadas no mês, usa os custos do cadastro (custosMensais) e marca despesasEstimadas.
  */
-export function dre({ lancamentos, orcamentos, mes, custosMensais = 0, hoje = new Date(), regime = 'ME' }) {
+export function dre({ lancamentos, orcamentos, mes, custosMensais = 0, hoje = new Date(), regime = 'ME', reservaPct = 0 }) {
   const vendas = orcamentos.filter((o) => vendido(o) && (o.data_status || o.data || o.created_at || '').startsWith(mes));
   const comResumo = vendas.filter((o) => o.resumo);
   const receita = soma(vendas, (o) => o.total);
   const impostosVendas = soma(comResumo, (o) => o.resumo.impostos || 0);
-  const taxas = soma(comResumo, (o) => o.resumo.taxas || 0);
+  // A calculadora soma a reserva às taxas; ela é sobra guardada, não despesa (igual à Home, em analise.js).
+  const taxas = soma(comResumo, (o) => (o.resumo.taxas || 0) - Math.min(o.resumo.taxas || 0, o.total * reservaPct / 100));
   const variaveis = soma(comResumo, (o) => o.resumo.custoVariavel || 0);
   // MEI: a venda não tem imposto no resumo; o imposto do mês é o DAS fixo lançado. Senão, o lucro sai inflado.
   // Na ME, o DAS pago no mês é o imposto das vendas do mês anterior, que já está no resumo delas.
@@ -105,8 +106,10 @@ export function dre({ lancamentos, orcamentos, mes, custosMensais = 0, hoje = ne
   // Mês fechado com lançamentos: vale o que foi lançado.
   const lancadas = soma(despesasDoMes, (l) => l.valor);
   const fechado = mes < mesLocal(hoje);
-  const despesasEstimadas = despesasDoMes.length === 0 || (!fechado && lancadas < custosMensais);
-  const despesas = despesasEstimadas ? Math.max(lancadas, custosMensais) : lancadas;
+  const despesasEstimadas = despesasDoMes.length === 0 || (!fechado && lancadas < (regime === 'MEI' ? Math.max(custosMensais - impostos, 0) : custosMensais));
+  // MEI: o DAS lançado já está em impostos; se ele também está nos custos do cadastro, não conta duas vezes.
+  const estimativa = regime === 'MEI' ? Math.max(custosMensais - impostos, 0) : custosMensais;
+  const despesas = despesasEstimadas ? Math.max(lancadas, estimativa) : lancadas;
   const outrasReceitas = soma(lancamentos.filter((l) => l.tipo === 'entrada' && l.vencimento.startsWith(mes)), (l) => l.valor);
   const lucro = margemContribuicao - despesas + outrasReceitas;
   return {

@@ -88,9 +88,12 @@ export default function PerfilPage() {
   useEffect(() => {
     if (!idEmpresa) return
     setModo("carregando")
+    // Trocou de empresa antes da resposta chegar: ignora a antiga, senão "Salvar" gravaria o perfil de uma na outra.
+    let atual = true
     apiFetch(`/dashboard/api/empresas/${idEmpresa}/perfil`)
       .then((r) => r.json())
       .then((r) => {
+        if (!atual) return
         if (r.existe) {
           setPerfil(r.perfil)
           setResultado(r)
@@ -101,6 +104,9 @@ export default function PerfilPage() {
           setModo("cadastro")
         }
       })
+    return () => {
+      atual = false
+    }
     // custosDaLista deriva de idEmpresa/empresas
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [idEmpresa])

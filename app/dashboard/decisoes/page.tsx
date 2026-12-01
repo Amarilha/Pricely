@@ -71,7 +71,7 @@ export default function DecisoesPage() {
   const anterior = new Date(hoje.getFullYear(), hoje.getMonth() - 1, 1)
   const mesFechado = `${anterior.getFullYear()}-${String(anterior.getMonth() + 1).padStart(2, "0")}`
   const pontoEquilibrio = a?.pontoEquilibrio ?? calculo?.pontoEquilibrio ?? null
-  const dreMes = a ? dre({ lancamentos: lancs, orcamentos: daEmpresa, mes: mesFechado, custosMensais: a.custoMensal, regime: perfil?.regime }) : null
+  const dreMes = a ? dre({ lancamentos: lancs, orcamentos: daEmpresa, mes: mesFechado, custosMensais: a.custoMensal, regime: perfil?.regime, reservaPct: perfil?.reservaPct ?? 0 }) : null
   const conc = concentracao(daEmpresa)
   // Ocupação do mês fechado: a do mês corrente fica vermelha todo início de mês.
   const horasMesFechado = daEmpresa.filter((o) => (o.status === "aprovado" || o.status === "pago") && mesDe(o) === mesFechado)
@@ -102,7 +102,8 @@ export default function DecisoesPage() {
         mc: a.mc,
         contribuicaoHora: contribuicaoHora ?? 0,
         folha12: perfil ? (perfil.proLabore + perfil.salarios) * 12 : 0,
-        rbt12: perfil?.regime === "ME" ? perfil.rbt12 : 0,
+        // Só atividade sujeita ao Fator R muda de anexo; salão (III) ou obra (IV) não ganham nada com a folha.
+        rbt12: perfil?.regime === "ME" && calculo?.anexo === "R" ? perfil.rbt12 : 0,
         encargosPct: encargosDe(perfil?.regime === "ME" ? calculo?.anexo : null),
       })
     : null

@@ -25,6 +25,10 @@ const menuItems = [
     name: "Planos",
     href: "/planos",
   },
+  {
+    name: "Calculadoras",
+    href: "/calculadoras",
+  },
   
 
 ]

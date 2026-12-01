@@ -57,9 +57,9 @@ export async function createCompany(companyData) {
     // Executa a query para inserir a empresa
     const [result] = await pool.query(
       `INSERT INTO Company (
-        id_company, id_user, nome, cnpj, endereco_rua, endereco_numero, endereco_cidade, 
+        id_company, id_user, nome, cnpj, endereco_rua, endereco_numero, endereco_bairro, endereco_cidade,
         endereco_estado, endereco_cep, telefone, email, logoChar
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         id_company,
         id_user,
@@ -67,6 +67,7 @@ export async function createCompany(companyData) {
         cnpj,
         endereco_rua || null,
         endereco_numero || null,
+        endereco_bairro || null,
         endereco_cidade || null,
         endereco_estado || null,
         endereco_cep || null,

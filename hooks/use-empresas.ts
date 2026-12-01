@@ -6,7 +6,7 @@ import { apiFetch } from "@/app/src/services/estadoAuth.js"
 export type EmpresaResumo = {
   id: string
   nome: string
-  custosFixos: number // soma da lista de custos fixos cadastrada
+  custosFixos: number // o custo fixo do perfil; sem perfil, a soma da lista cadastrada
   perfil: any | null // resposta do /perfil (perfil + calculo + avisos), ou null se ainda não preenchido
 }
 
@@ -26,7 +26,10 @@ export function useEmpresas() {
             return {
               id: e.id_company,
               nome: e.nome,
-              custosFixos: (e.custosFixos ?? []).reduce((s: number, c: any) => s + Number(c.valor || 0), 0),
+              // Com perfil, vale o mesmo custo fixo que ele usou (a lista, ou o total digitado se a lista estiver vazia): uma fonte só.
+              custosFixos: perfil?.existe
+                ? perfil.calculo.custoFixo
+                : (e.custosFixos ?? []).reduce((s: number, c: any) => s + Number(c.valor || 0), 0),
               perfil: perfil?.existe ? perfil : null,
             }
           }),

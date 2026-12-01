@@ -1,7 +1,7 @@
 "use client"
 
 import type React from "react"
-import { useState, useCallback, useMemo, useEffect } from "react"
+import { useState, useCallback, useMemo, useEffect, useRef } from "react"
 import { toast } from "sonner"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -297,6 +297,7 @@ const NumberInput: React.FC<NumberInputProps> = ({ value, onChange, ...props }) 
 import { DateRangeProvider, useDateRange } from "@/components/calculadora-01/data-context";
 
 const DIAS_PADRAO = { segunda: true, terca: true, quarta: true, quinta: true, sexta: true, sabado: false, domingo: false }
+const PERFIL_PADRAO = { regime: 'ME' as const, anexo: 'III', rbt12: 0, folha12: 0, taxasPct: 0, pctFaturavel: 70, margemLucro: 30, horasDia: 8, diasTrabalho: DIAS_PADRAO }
 // O perfil guarda só quantos dias por semana: 5 = segunda a sexta, 6 = até sábado, 7 = todos.
 const diasDaSemana = (n: number) => Object.fromEntries(Object.keys(DIAS_PADRAO).map((d, i) => [d, i < n])) as typeof DIAS_PADRAO
 
@@ -426,13 +427,16 @@ function ServiceQuoteGeneratorContent() {
   const setWorkDays = (f: (prev: typeof DIAS_PADRAO) => typeof DIAS_PADRAO) =>
     setDados((prev) => ({ ...prev, diasTrabalho: f(prev.diasTrabalho ?? DIAS_PADRAO) }))
 
-  // Carrega UMA vez e só depois grava: um segundo carregamento lia os dados já sobrescritos pelos valores padrão.
+  // Carrega o rascunho e só depois grava: o estado inicial (valores padrão) nunca sobrescreve o rascunho.
+  // Sem isso, no modo estrito do React (dev) o 2º carregamento lia o rascunho já trocado pelos padrões.
+  const dadosIniciais = useRef(dados);
   useEffect(() => {
     const saved = localStorage.getItem('calculadoraDados');
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
-        setDados((prev) => ({ ...prev, ...parsed }));
+        // Rascunho de outro dia abre com a data de hoje: senão o PDF sai "emitido" no dia em que ele foi começado.
+        setDados((prev) => ({ ...prev, ...parsed, data: new Date().toLocaleDateString('sv-SE') }));
       } catch (error) {
         console.error('Erro ao carregar dados do localStorage:', error);
       }
@@ -440,6 +444,7 @@ function ServiceQuoteGeneratorContent() {
   }, []);
 
   useEffect(() => {
+    if (dados === dadosIniciais.current) return;
     localStorage.setItem('calculadoraDados', JSON.stringify(dados));
   }, [dados]);
 
@@ -709,7 +714,7 @@ function ServiceQuoteGeneratorContent() {
     // Company selection
   // --- Funções para manipulação de estado (Exemplo para seleção de empresa) ---
   const selecionarEmpresa = useCallback(
-    (empresaId: string) => {
+    (empresaId: string, silencioso = false) => {
       const empresa = empresasCadastradas.find((e) => e.id_company === empresaId)
       if (empresa) {
         // Os custos fixos cadastrados em Empresas são a fonte única (a mesma do ponto de equilíbrio na Home).
@@ -722,15 +727,18 @@ function ServiceQuoteGeneratorContent() {
           ...prev,
           empresaSelecionada: empresaId,
           empresa: empresa,
-          custosFixos: cadastrados.length ? cadastrados : prev.custosFixos,
+          custosFixos: cadastrados,
         }))
         // Perfil financeiro da empresa (se existir) preenche impostos, taxas e horas: o usuário não redigita nada.
         apiFetch(`/dashboard/api/empresas/${empresaId}/perfil`)
           .then((r) => (r.ok ? r.json() : null))
           .then((r) => {
-            if (!r?.existe) return
+            if (!r?.existe) {
+              setDados((prev) => (prev.empresaSelecionada === empresaId ? { ...prev, ...PERFIL_PADRAO } : prev))
+              return
+            }
             const p = r.perfil
-            setDados((prev) => ({
+            setDados((prev) => prev.empresaSelecionada !== empresaId ? prev : ({
               ...prev,
               regime: p.regime,
               anexo: TIPOS_SERVICO[p.tipoServico as keyof typeof TIPOS_SERVICO]?.anexo ?? prev.anexo,
@@ -738,11 +746,11 @@ function ServiceQuoteGeneratorContent() {
               folha12: (p.proLabore + p.salarios) * 12,
               taxasPct: p.taxasPct + p.comissaoPct + p.inadimplenciaPct + p.reservaPct,
               pctFaturavel: p.pctFaturavel,
-              margemLucro: p.margemPct,
+              margemLucro: Math.round(p.margemPct),
               horasDia: p.horasDia * (p.pessoas ?? 1), // horas da equipe, não de uma pessoa
               diasTrabalho: diasDaSemana(p.diasSemana),
             }))
-            toast.success("Dados do Perfil Financeiro aplicados.")
+            if (!silencioso) toast.success("Dados do Perfil Financeiro aplicados.")
           })
           .catch(() => {})
       }
@@ -750,9 +758,12 @@ function ServiceQuoteGeneratorContent() {
     [empresasCadastradas], // Dependência: recalcula se a lista de empresas mudar
   )
 
-  // Rascunho de antes das horas ficarem guardadas: reaplica o perfil da empresa já escolhida uma vez.
+  // Ao abrir, reaplica uma vez o perfil e os custos da empresa do rascunho: se mudaram no Perfil, a calculadora acompanha.
+  const perfilReaplicado = useRef(false)
   useEffect(() => {
-    if (dados.empresaSelecionada && dados.horasDia === undefined && empresasCadastradas.length) selecionarEmpresa(dados.empresaSelecionada)
+    if (perfilReaplicado.current || !dados.empresaSelecionada || !empresasCadastradas.length) return
+    perfilReaplicado.current = true
+    selecionarEmpresa(dados.empresaSelecionada, true)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [empresasCadastradas, dados.empresaSelecionada])
 

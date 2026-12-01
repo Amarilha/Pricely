@@ -151,3 +151,20 @@ test('inadimplência separa atraso recente de calote (mais de 90 dias)', () => {
   perto(r.valorEmAtraso, 1400);
   perto(r.valorCalote, 400);
 });
+
+test('DRE devolve a reserva que a calculadora somou às taxas (igual à Home)', () => {
+  const orcamentos = [{ total: 1000, status: 'pago', data_status: '2026-10-05', resumo: { impostos: 60, taxas: 70, custoVariavel: 0 } }];
+  const sem = dre({ lancamentos: [], orcamentos, mes: '2026-10', hoje });
+  const com = dre({ lancamentos: [], orcamentos, mes: '2026-10', hoje, reservaPct: 5 });
+  perto(sem.margemContribuicao, 870);
+  perto(com.margemContribuicao, 920);
+});
+
+test('DRE do MEI no mês em andamento não conta o DAS duas vezes', () => {
+  // custos do cadastro 1000 já incluem o DAS de 80, que também foi lançado como imposto
+  const lancamentos = [{ tipo: 'saida', categoria: 'imposto', valor: 80, vencimento: '2026-11-20' }];
+  const r = dre({ lancamentos, orcamentos: [], mes: '2026-11', hoje, custosMensais: 1000, regime: 'MEI' });
+  perto(r.impostos, 80);
+  perto(r.despesas, 920);
+  perto(r.lucro, -1000);
+});

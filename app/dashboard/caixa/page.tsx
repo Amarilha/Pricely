@@ -66,7 +66,7 @@ export default function CaixaPage() {
   const serie = fluxoMensal({ lancamentos: lancs, orcamentos: daEmpresa, saldoHoje }).map((m) => ({ ...m, name: nomeMes(m.mes) }))
   const contas = contasEmAberto({ lancamentos: lancs, orcamentos: daEmpresa, saldoHoje, custosMensais })
   const fimPrevisto = contas.previsao.saldoFinal ?? contas.previsao.resultado
-  const resultado = dre({ lancamentos: lancs, orcamentos: daEmpresa, mes: mesDre, custosMensais, regime: empresa?.perfil?.perfil?.regime })
+  const resultado = dre({ lancamentos: lancs, orcamentos: daEmpresa, mes: mesDre, custosMensais, regime: empresa?.perfil?.perfil?.regime, reservaPct: empresa?.perfil?.perfil?.reservaPct ?? 0 })
   const inad = inadimplencia(daEmpresa)
   const mesAtual = serie[serie.length - 1]
   const inadPerfil = empresa?.perfil?.perfil?.inadimplenciaPct
