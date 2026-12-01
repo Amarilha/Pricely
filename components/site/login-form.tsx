@@ -39,7 +39,7 @@ export function LoginForm() {
       const idToken = await userCredential.user.getIdToken()
       document.cookie = `session=${idToken}; path=/; max-age=3600; secure; samesite=strict`
       
-      window.location.href = "/dashboard/calculadora"
+      window.location.href = "/dashboard" // a Home mostra os primeiros passos para quem está começando
     } catch (error: any) { // Usando any temporariamente para acessar a propriedade code
       let errorMessage = "Falha no login"
       
@@ -75,7 +75,7 @@ export function LoginForm() {
     
     try {
       await authGoogle()
-      window.location.href = "/dashboard/calculadora"
+      window.location.href = "/dashboard" // a Home mostra os primeiros passos para quem está começando
     } catch (error: any) {
       let errorMessage = "Falha no login com Google"
       
@@ -99,7 +99,7 @@ export function LoginForm() {
   }
 
   return (
-    <Card>
+    <Card className="rounded-3xl">
       <CardContent className="pt-6">
         {error && (
           <div className="mb-4 p-3 bg-red-100 text-red-700 rounded-md text-sm">
@@ -152,7 +152,7 @@ export function LoginForm() {
             <Separator />
           </div>
           <div className="relative flex justify-center">
-            <span className="bg-background px-2 text-xs text-muted-foreground">
+            <span className="bg-[hsl(var(--card))] px-2 text-xs text-muted-foreground">
               Ou continue com
             </span>
           </div>

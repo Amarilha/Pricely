@@ -1,124 +1,57 @@
 import Link from "next/link"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Facebook, Instagram, Linkedin, Twitter } from "lucide-react"
+
+// Rodapé do site: só links que existem (antes eram redes sociais e páginas "#").
+const COLUNAS = [
+  {
+    titulo: "Produto",
+    links: [
+      ["Calculadoras grátis", "/calculadoras"],
+      ["Planos", "/planos"],
+      ["Criar conta", "/cadastro"],
+      ["Entrar", "/login"],
+    ],
+  },
+  {
+    titulo: "Calculadoras",
+    links: [
+      ["Quanto cobrar por hora", "/calculadoras/quanto-cobrar-por-hora/designer"],
+      ["Fator R", "/calculadoras/fator-r"],
+      ["Simples Nacional", "/calculadoras/simples-nacional"],
+    ],
+  },
+  {
+    titulo: "Legal",
+    links: [
+      ["Termos de Uso", "/Termos-de-Uso"],
+      ["Política de Privacidade", "/Politica-de-Privacidade"],
+    ],
+  },
+]
 
 export function SiteFooter() {
   return (
-    <footer className="bg-background border-t">
-      <div className="container py-12 px-4">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
-          <div className="space-y-4">
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center">
-                <span className="text-primary-foreground font-bold">N</span>
-              </div>
-              <span className="font-bold text-lg text-primary">Nexprice</span>
-            </div>
-            <p className="text-muted-foreground">
-              Plataforma completa para gestão de projetos e precificação para freelancers e agências.
-            </p>
-            <div className="flex gap-4">
-              <Link href="#" className="text-muted-foreground hover:text-primary">
-                <Facebook className="h-5 w-5" />
-              </Link>
-              <Link href="#" className="text-muted-foreground hover:text-primary">
-                <Instagram className="h-5 w-5" />
-              </Link>
-              <Link href="#" className="text-muted-foreground hover:text-primary">
-                <Twitter className="h-5 w-5" />
-              </Link>
-              <Link href="#" className="text-muted-foreground hover:text-primary">
-                <Linkedin className="h-5 w-5" />
-              </Link>
-            </div>
-          </div>
-
-          <div>
-            <h3 className="font-medium text-lg mb-4">Produto</h3>
-            <ul className="space-y-2">
-              <li>
-                <Link href="#" className="text-muted-foreground hover:text-primary">
-                  Dashboard
-                </Link>
-              </li>
-              <li>
-                <Link href="#" className="text-muted-foreground hover:text-primary">
-                  Calculadora
-                </Link>
-              </li>
-              <li>
-                <Link href="#" className="text-muted-foreground hover:text-primary">
-                  Projetos
-                </Link>
-              </li>
-              <li>
-                <Link href="#" className="text-muted-foreground hover:text-primary">
-                  Relatórios
-                </Link>
-              </li>
-              <li>
-                <Link href="#" className="text-muted-foreground hover:text-primary">
-                  Decisões
-                </Link>
-              </li>
-            </ul>
-          </div>
-
-          <div>
-            <h3 className="font-medium text-lg mb-4">Empresa</h3>
-            <ul className="space-y-2">
-              <li>
-                <Link href="#" className="text-muted-foreground hover:text-primary">
-                  Blog
-                </Link>
-              </li>
-              <li>
-                <Link href="#" className="text-muted-foreground hover:text-primary">
-                  Carreiras
-                </Link>
-              </li>
-              <li>
-                <Link href="#" className="text-muted-foreground hover:text-primary">
-                  Contato
-                </Link>
-              </li>
-            </ul>
-          </div>
-
-          <div>
-            <h3 className="font-medium text-lg mb-4">Newsletter</h3>
-            <p className="text-muted-foreground mt-2">
-              Receba dicas e novidades sobre gestão de projetos e precificação.
-            </p>
-            <div className="flex gap-2">
-              <Input 
-                placeholder="Seu e-mail" 
-                className="max-w-[220px]"
-                type="email"
-              />
-              <Button className="bg-primary hover:bg-primary/90">Assinar</Button>
-            </div>
-          </div>
+    <footer className="border-t bg-background">
+      <div className="container mx-auto grid gap-10 px-4 py-12 md:grid-cols-4">
+        <div className="space-y-3">
+          <p className="text-lg font-semibold">Nexprice</p>
+          <p className="text-sm text-muted-foreground">Preço certo e um negócio saudável para quem vende serviço.</p>
         </div>
-
-        <div className="border-t mt-12 pt-8 flex flex-col md:flex-row justify-between items-center gap-4">
-          <p className="text-sm text-muted-foreground">
-            &copy; {new Date().getFullYear()} Nexprice. Todos os direitos reservados.
-          </p>
-          <div className="flex gap-6">
-            <Link href="#" className="text-sm text-muted-foreground hover:text-primary">
-              Termos de Uso
-            </Link>
-            <Link href="#" className="text-sm text-muted-foreground hover:text-primary">
-              Política de Privacidade
-            </Link>
-            <Link href="#" className="text-sm text-muted-foreground hover:text-primary">
-              Cookies
-            </Link>
-          </div>
-        </div>
+        {COLUNAS.map((c) => (
+          <nav key={c.titulo} aria-label={c.titulo} className="space-y-3">
+            <p className="text-sm font-medium">{c.titulo}</p>
+            <ul className="space-y-2 text-sm">
+              {c.links.map(([nome, href]) => (
+                <li key={href}>
+                  <Link href={href} className="text-muted-foreground hover:text-foreground">
+                    {nome}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        ))}
       </div>
+      <div className="container mx-auto border-t px-4 py-6 text-xs text-muted-foreground">© {new Date().getFullYear()} Nexprice</div>
     </footer>
   )
 }

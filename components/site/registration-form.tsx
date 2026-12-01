@@ -67,7 +67,7 @@ export function RegistrationForm() {
 
       
       // Redirecionar para o dashboard após o cadastro
-      window.location.href = "/dashboard/calculadora"
+      window.location.href = "/dashboard" // a Home mostra os primeiros passos para quem está começando
 
     } catch (error) {
       let errorMessage = "Falha no cadastro"
@@ -105,7 +105,7 @@ export function RegistrationForm() {
   }
 
   return (
-    <Card>
+    <Card className="rounded-3xl">
       <CardContent className="pt-6">
         {error && (
           <div className="mb-4 p-3 bg-red-100 text-red-700 rounded-md text-sm">
@@ -165,7 +165,7 @@ export function RegistrationForm() {
             <Separator />
           </div>
           <div className="relative flex justify-center">
-            <span className="bg-background px-2 text-xs text-muted-foreground">Ou continue com</span>
+            <span className="bg-[hsl(var(--card))] px-2 text-xs text-muted-foreground">Ou continue com</span>
           </div>
         </div>
 
@@ -195,7 +195,7 @@ export function RegistrationForm() {
                   });
                   
                   // Redireciona para o dashboard
-                  window.location.href = "/dashboard/calculadora"
+                  window.location.href = "/dashboard" // a Home mostra os primeiros passos para quem está começando
                 }
               } catch (error: any) {
                 let errorMessage = "Falha ao fazer login com Google";

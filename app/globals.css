@@ -152,8 +152,10 @@ html.light {
 
 /* ===== Painel (dashboard): visual minimalista no estilo Apple =====
    Só redefine as variáveis dentro de .apple, então o site de entrada continua com o tema roxo.
-   Claro por padrão; escuro quando o sistema pede (ou quando o botão de tema coloca .dark no <html>). */
-.apple {
+   Claro por padrão; escuro quando o sistema pede (ou quando o botão de tema coloca .dark no <html>).
+   .apple.claro (site público: início, login, calculadoras) é sempre claro: :root dá especificidade maior que as regras do escuro. */
+.apple,
+:root .apple.claro {
   --background: 240 11% 96%;        /* #f5f5f7 */
   --foreground: 240 3% 12%;         /* #1d1d1f */
   --card: 0 0% 100%;
@@ -235,6 +237,9 @@ html.dark .apple {
 .apple h1 { letter-spacing: -0.025em; }
 
 /* Logo branco: no claro vira preto. */
-.apple .logo-adaptavel { filter: invert(1); }
+.apple .logo-adaptavel,
+:root .apple.claro .logo-adaptavel { filter: invert(1); }
+/* No site sempre claro o botão de tema não faz nada: some. */
+.apple.claro .seletor-tema { display: none; }
 @media (prefers-color-scheme: dark) { html:not(.light) .apple .logo-adaptavel { filter: none; } }
 html.dark .apple .logo-adaptavel { filter: none; }

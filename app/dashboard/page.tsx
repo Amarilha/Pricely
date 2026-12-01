@@ -7,6 +7,7 @@ import { RevenueChart } from "@/components/revenue-chart"
 import { ProjectsTable } from "@/components/projects-table"
 import { PontoEquilibrio } from "@/components/ponto-equilibrio"
 import { FunilVendas } from "@/components/funil-vendas"
+import { PrimeirosPassos } from "@/components/primeiros-passos"
 import { useOrcamentos } from "@/hooks/use-orcamentos"
 import { useEmpresas } from "@/hooks/use-empresas"
 import { analisarNegocio } from "@/app/src/services/analise.js"
@@ -56,11 +57,12 @@ export default function DashboardPage() {
         </div>
       )}
       {erro && <p className="text-red-500">{erro}</p>}
+      {!carregando && empresas && (
+        <PrimeirosPassos temEmpresa={empresas.length > 0} temPerfil={empresas.some((e) => e.perfil)} temOrcamento={orcamentos.length > 0} />
+      )}
       {carregando || !empresas ? (
         <p className="text-muted-foreground">Carregando...</p>
-      ) : !empresa || !analise ? (
-        <p className="text-muted-foreground">Cadastre uma empresa em Empresas para começar.</p>
-      ) : (
+      ) : !empresa || !analise ? null : (
         <>
           <DashboardCards orcamentos={daEmpresa} analise={analise} />
           <PontoEquilibrio empresa={empresa} analise={analise} />

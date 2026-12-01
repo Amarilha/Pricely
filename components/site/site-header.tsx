@@ -43,7 +43,7 @@ export function SiteHeader() {
         <div className="flex items-center gap-2">
           <Link href="/" className="flex items-center gap-2">
             <div className="flex items-center">
-              <img src="/nexprice-logo-branco-texto-lateral.png" className="h-10 w-auto" alt="Your Logo Description"></img>
+              <img src="/nexprice-logo-branco-texto-lateral.png" className="logo-adaptavel h-9 w-auto" alt="Nexprice"></img>
             </div>
           </Link>
         </div>
@@ -70,7 +70,7 @@ export function SiteHeader() {
         </div>
 
         <div className="hidden md:flex md:items-center md:gap-4">
-          <ModeToggle />
+          <span className="seletor-tema"><ModeToggle /></span>
           <Link href="/login">
             <Button variant="ghost">Entrar</Button>
           </Link>
@@ -81,7 +81,7 @@ export function SiteHeader() {
 
         {/* Mobile Navigation */}
         <div className="md:hidden flex items-center gap-2">
-          <ModeToggle />
+          <span className="seletor-tema"><ModeToggle /></span>
           <Sheet open={isOpen} onOpenChange={setIsOpen}>
             <SheetTrigger asChild>
               <Button variant="ghost" size="icon" aria-label="Abrir menu">

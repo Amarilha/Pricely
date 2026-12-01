@@ -1,7 +1,7 @@
 import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound } from "next/navigation"
-import { CalcPrecoHora, Convite } from "@/components/calculadoras/calculadoras"
+import { Cabecalho, CalcPrecoHora, Convite, Texto } from "@/components/calculadoras/calculadoras"
 import { PROFISSOES } from "../../profissoes"
 
 type Props = { params: Promise<{ profissao: string }> }
@@ -27,15 +27,14 @@ export default async function PrecoHoraPage({ params }: Props) {
   if (!p) notFound()
   return (
     <>
-      <header className="space-y-3">
-        <h1 className="text-4xl font-bold">Quanto cobrar por hora como {p.titulo}</h1>
-        <p className="text-lg text-muted-foreground">
-          Diga quanto quer tirar por mês e quanto custa manter o seu trabalho. A calculadora soma imposto, horas que ninguém paga e lucro.
-        </p>
-      </header>
+      <Cabecalho
+        rotulo="Calculadora grátis"
+        titulo={`Quanto cobrar por hora como ${p.titulo}`}
+        texto="Diga quanto quer tirar por mês e quanto custa manter o seu trabalho. A calculadora soma imposto, horas que ninguém paga e lucro."
+      />
       <CalcPrecoHora profissao={p} />
       <Convite texto="Achou o seu preço? No Nexprice ele vira orçamento em PDF em um minuto, e você acompanha quem aprovou e quem pagou." />
-      <article className="space-y-4 text-muted-foreground [&_h2]:text-xl [&_h2]:font-semibold [&_h2]:text-foreground">
+      <Texto>
         <h2>Como a conta é feita</h2>
         <p>
           Custo do mês (o que você quer tirar + custos fixos) ÷ horas que viram cobrança = custo por hora. Depois o preço divide esse custo pelo que sobra
@@ -51,12 +50,12 @@ export default async function PrecoHoraPage({ params }: Props) {
           {Object.entries(PROFISSOES)
             .filter(([s]) => s !== slug)
             .map(([s, outra]) => (
-              <Link key={s} href={`/calculadoras/quanto-cobrar-por-hora/${s}`} className="rounded-full border px-3 py-1 text-sm hover:border-primary hover:text-primary">
+              <Link key={s} href={`/calculadoras/quanto-cobrar-por-hora/${s}`} className="rounded-full bg-card px-4 py-1.5 text-sm shadow-[var(--sombra)] hover:text-primary">
                 {outra.titulo}
               </Link>
             ))}
         </div>
-      </article>
+      </Texto>
     </>
   )
 }

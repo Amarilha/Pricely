@@ -7,6 +7,7 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Button } from "@/components/ui/button"
+import { ArrowRight } from "lucide-react"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { calcularFatorR } from "@/app/src/services/calculadoras.js"
 import { aliquotaSimples, FATOR_R_MINIMO, LIMITE_MEI } from "@/app/src/services/simples.js"
@@ -23,18 +24,36 @@ function Campo({ id, rotulo, valor, onChange, prefixo, ajuda }: { id: string; ro
       <Label htmlFor={id}>{rotulo}</Label>
       <div className="relative">
         {prefixo && <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">{prefixo}</span>}
-        <Input id={id} type="number" inputMode="decimal" min={0} value={valor} onChange={(e) => onChange(e.target.value)} className={prefixo ? "pl-10" : ""} />
+        <Input id={id} type="number" inputMode="decimal" min={0} value={valor} onChange={(e) => onChange(e.target.value)} className={`h-11 rounded-xl text-base ${prefixo ? "pl-10" : ""}`} />
       </div>
       {ajuda && <p className="text-xs text-muted-foreground">{ajuda}</p>}
     </div>
   )
 }
 
+export function Cabecalho({ rotulo, titulo, texto }: { rotulo: string; titulo: string; texto: string }) {
+  return (
+    <header className="mx-auto max-w-2xl space-y-4 text-center">
+      <p className="text-sm font-medium text-primary">{rotulo}</p>
+      <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">{titulo}</h1>
+      <p className="text-lg text-muted-foreground">{texto}</p>
+    </header>
+  )
+}
+
+export function Texto({ children }: { children: React.ReactNode }) {
+  return (
+    <article className="mx-auto max-w-2xl space-y-4 leading-relaxed text-muted-foreground [&_h2]:pt-4 [&_h2]:text-2xl [&_h2]:font-semibold [&_h2]:tracking-tight [&_h2]:text-foreground">
+      {children}
+    </article>
+  )
+}
+
 function Numero({ rotulo, valor, destaque, detalhe }: { rotulo: string; valor: string; destaque?: boolean; detalhe?: string }) {
   return (
-    <div className={`rounded-xl p-4 ${destaque ? "bg-primary text-primary-foreground" : "bg-muted"}`}>
-      <p className={`text-xs ${destaque ? "opacity-80" : "text-muted-foreground"}`}>{rotulo}</p>
-      <p className={`mt-1 font-semibold tabular-nums ${destaque ? "text-3xl" : "text-xl"}`}>{valor}</p>
+    <div className={`rounded-2xl ${destaque ? "bg-primary p-6 text-primary-foreground" : "bg-muted p-4"}`}>
+      <p className={`text-xs font-medium ${destaque ? "opacity-80" : "text-muted-foreground"}`}>{rotulo}</p>
+      <p className={`mt-1 font-semibold tracking-tight tabular-nums transition-all ${destaque ? "text-4xl" : "text-xl"}`}>{valor}</p>
       {detalhe && <p className={`mt-1 text-xs ${destaque ? "opacity-80" : "text-muted-foreground"}`}>{detalhe}</p>}
     </div>
   )
@@ -42,10 +61,10 @@ function Numero({ rotulo, valor, destaque, detalhe }: { rotulo: string; valor: s
 
 function Layout({ campos, resultado }: { campos: React.ReactNode; resultado: React.ReactNode }) {
   return (
-    <Card>
-      <CardContent className="grid gap-8 p-6 md:grid-cols-2" aria-live="polite">
-        <div className="space-y-4">{campos}</div>
-        <div className="space-y-3">{resultado}</div>
+    <Card className="rounded-3xl">
+      <CardContent className="grid gap-10 p-6 sm:p-10 md:grid-cols-2" aria-live="polite">
+        <div className="space-y-5">{campos}</div>
+        <div className="space-y-3 self-start md:sticky md:top-24">{resultado}</div>
       </CardContent>
     </Card>
   )
@@ -53,10 +72,12 @@ function Layout({ campos, resultado }: { campos: React.ReactNode; resultado: Rea
 
 export function Convite({ texto }: { texto: string }) {
   return (
-    <div className="flex flex-col items-start gap-3 rounded-2xl border p-6 sm:flex-row sm:items-center sm:justify-between">
-      <p className="text-sm">{texto}</p>
-      <Button asChild>
-        <Link href="/cadastro">Criar conta grátis</Link>
+    <div className="flex flex-col items-start gap-4 rounded-3xl bg-foreground p-8 text-background sm:flex-row sm:items-center sm:justify-between">
+      <p className="max-w-md text-lg font-medium leading-snug">{texto}</p>
+      <Button asChild size="lg" className="shrink-0 rounded-full">
+        <Link href="/cadastro">
+          Criar conta grátis <ArrowRight className="ml-1 h-4 w-4" />
+        </Link>
       </Button>
     </div>
   )

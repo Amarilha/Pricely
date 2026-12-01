@@ -1,5 +1,5 @@
 import type { Metadata } from "next"
-import { CalcSimples, Convite } from "@/components/calculadoras/calculadoras"
+import { Cabecalho, CalcSimples, Convite, Texto } from "@/components/calculadoras/calculadoras"
 
 export const metadata: Metadata = {
   title: "Calculadora do Simples Nacional: alíquota efetiva e DAS | Nexprice",
@@ -9,13 +9,14 @@ export const metadata: Metadata = {
 export default function SimplesNacionalPage() {
   return (
     <>
-      <header className="space-y-3">
-        <h1 className="text-4xl font-bold">Calculadora do Simples Nacional</h1>
-        <p className="text-lg text-muted-foreground">A alíquota que você paga de verdade, pela faixa de faturamento, e o DAS estimado do mês.</p>
-      </header>
+      <Cabecalho
+        rotulo="Calculadora grátis"
+        titulo="Simples Nacional"
+        texto="A alíquota que você paga de verdade, pela faixa de faturamento, e o DAS estimado do mês."
+      />
       <CalcSimples />
       <Convite texto="O Nexprice põe essa alíquota no preço de cada orçamento: o imposto nunca sai do seu lucro." />
-      <article className="space-y-4 text-muted-foreground [&_h2]:text-xl [&_h2]:font-semibold [&_h2]:text-foreground">
+      <Texto>
         <h2>Como a alíquota efetiva é calculada?</h2>
         <p>
           Alíquota efetiva = (faturamento dos últimos 12 meses × alíquota nominal da faixa − parcela a deduzir) ÷ faturamento dos últimos 12 meses. As tabelas
@@ -31,7 +32,7 @@ export default function SimplesNacionalPage() {
           O imposto é calculado sobre o valor cobrado. Se o preço não o inclui, ele sai do seu lucro em toda venda. Por isso ele entra no preço dividindo, e não
           somando: preço = custo ÷ (1 − imposto − margem).
         </p>
-      </article>
+      </Texto>
     </>
   )
 }
