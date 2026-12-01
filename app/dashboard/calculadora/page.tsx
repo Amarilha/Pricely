@@ -150,6 +150,9 @@ interface QuoteData {
   maoDeObraHora?: number
   maoDeObraNome?: string
   duracaoProjeto?: number
+  // Horas por dia da equipe e dias trabalhados: vêm do perfil e precisam sobreviver ao recarregar (senão o custo/hora muda sozinho).
+  horasDia?: number
+  diasTrabalho?: typeof DIAS_PADRAO
   // Preço que o concorrente cobra pelo mesmo serviço (opcional): compara com o mínimo e o ideal.
   precoMercado?: number
   totalHours: number
@@ -293,6 +296,10 @@ const NumberInput: React.FC<NumberInputProps> = ({ value, onChange, ...props }) 
 
 import { DateRangeProvider, useDateRange } from "@/components/calculadora-01/data-context";
 
+const DIAS_PADRAO = { segunda: true, terca: true, quarta: true, quinta: true, sexta: true, sabado: false, domingo: false }
+// O perfil guarda só quantos dias por semana: 5 = segunda a sexta, 6 = até sábado, 7 = todos.
+const diasDaSemana = (n: number) => Object.fromEntries(Object.keys(DIAS_PADRAO).map((d, i) => [d, i < n])) as typeof DIAS_PADRAO
+
 function ServiceQuoteGeneratorContent() {
   const { dateRange } = useDateRange();
 
@@ -305,18 +312,8 @@ function ServiceQuoteGeneratorContent() {
   const [isLoading, setIsLoading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
-  const [workDays, setWorkDays] = useState({
-    segunda: true,
-    terca: true,
-    quarta: true,
-    quinta: true,
-    sexta: true,
-    sabado: false,
-    domingo: false,
-  });
   const [daysPerMonth, setDaysPerMonth] = useState(22);
   const [totalHoursMonth, setTotalHoursMonth] = useState(176);
-  const [fixedCostsHoursPerDay, setFixedCostsHoursPerDay] = useState(8);
 
   const [formDataEmpresas, setFormDataEmpresas] = useState({
     name: '',
@@ -421,7 +418,13 @@ function ServiceQuoteGeneratorContent() {
   const setPctFaturavel = (pct: number) => setDados((prev) => ({ ...prev, pctFaturavel: pct }))
   const maoDeObraHora = dados.maoDeObraHora ?? 0
   const duracaoProjeto = dados.duracaoProjeto ?? 40
-  const setDuracaoProjeto = (horas: number) => setDados((prev) => ({ ...prev, duracaoProjeto: horas }))
+  // Mesmo valor devolve o mesmo objeto: o calendário avisa a cada render, e um objeto novo aqui fazia um loop infinito.
+  const setDuracaoProjeto = (horas: number) => setDados((prev) => (prev.duracaoProjeto === horas ? prev : { ...prev, duracaoProjeto: horas }))
+  const fixedCostsHoursPerDay = dados.horasDia ?? 8
+  const setFixedCostsHoursPerDay = (horas: number) => setDados((prev) => ({ ...prev, horasDia: horas }))
+  const workDays = dados.diasTrabalho ?? DIAS_PADRAO
+  const setWorkDays = (f: (prev: typeof DIAS_PADRAO) => typeof DIAS_PADRAO) =>
+    setDados((prev) => ({ ...prev, diasTrabalho: f(prev.diasTrabalho ?? DIAS_PADRAO) }))
 
   // Carrega UMA vez e só depois grava: um segundo carregamento lia os dados já sobrescritos pelos valores padrão.
   useEffect(() => {
@@ -736,8 +739,9 @@ function ServiceQuoteGeneratorContent() {
               taxasPct: p.taxasPct + p.comissaoPct + p.inadimplenciaPct + p.reservaPct,
               pctFaturavel: p.pctFaturavel,
               margemLucro: p.margemPct,
+              horasDia: p.horasDia * (p.pessoas ?? 1), // horas da equipe, não de uma pessoa
+              diasTrabalho: diasDaSemana(p.diasSemana),
             }))
-            setFixedCostsHoursPerDay(p.horasDia * (p.pessoas ?? 1)) // horas da equipe, não de uma pessoa
             toast.success("Dados do Perfil Financeiro aplicados.")
           })
           .catch(() => {})
@@ -745,6 +749,12 @@ function ServiceQuoteGeneratorContent() {
     },
     [empresasCadastradas], // Dependência: recalcula se a lista de empresas mudar
   )
+
+  // Rascunho de antes das horas ficarem guardadas: reaplica o perfil da empresa já escolhida uma vez.
+  useEffect(() => {
+    if (dados.empresaSelecionada && dados.horasDia === undefined && empresasCadastradas.length) selecionarEmpresa(dados.empresaSelecionada)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [empresasCadastradas, dados.empresaSelecionada])
 
   //Cancel Empresas
   const handleCancelEmpresas = () => {
@@ -1213,7 +1223,7 @@ function ServiceQuoteGeneratorContent() {
 
       toast.success(`Orçamento ${dados.numeroOrdem} salvo! Veja em Projetos.`);
       // Próximo orçamento já ganha outro número, para não repetir o que acabou de ser salvo.
-      setDados((prev) => ({ ...prev, numeroOrdem: novoNumeroOrdem() }));
+      setDados((prev) => ({ ...prev, numeroOrdem: novoNumeroOrdem(), data: new Date().toLocaleDateString('sv-SE') }));
 
     } catch (err: any) {
       console.error('Erro ao salvar orçamento:', err);
@@ -1225,6 +1235,11 @@ function ServiceQuoteGeneratorContent() {
   };
 
 
+
+  // Passos feitos: marcados nas abas para a pessoa ver o que falta.
+  const passoInformacoes = Boolean(dados.empresaSelecionada && dados.cliente?.id_client)
+  const passoCustos = calcularTotalCustosFixos > 0 || maoDeObraHora > 0
+  const passoServico = Boolean(dados.descricaoServico?.trim()) && duracaoProjeto > 0
 
   return (
     <div className="min-h-screen bg-background p-4">
@@ -1246,14 +1261,56 @@ function ServiceQuoteGeneratorContent() {
             <Tabs defaultValue="setup" className="space-y-6">
                 <div className="overflow-x-auto">
                   <TabsList className="min-w-max">
-                    <TabsTrigger value="setup">🏢 Informações</TabsTrigger>
-                    <TabsTrigger value="costs">💰 Custos</TabsTrigger>
-                    <TabsTrigger value="service">🔧 Serviço</TabsTrigger>
+                    <TabsTrigger value="setup">🏢 Informações{passoInformacoes && " ✓"}</TabsTrigger>
+                    <TabsTrigger value="costs">💰 Custos{passoCustos && " ✓"}</TabsTrigger>
+                    <TabsTrigger value="service">🔧 Serviço{passoServico && " ✓"}</TabsTrigger>
                     {/*<TabsTrigger value="taxes">📊 Impostos</TabsTrigger>*/}
                     {/*<TabsTrigger value="analytics">📈 Análises</TabsTrigger>*/}
                     {/*<TabsTrigger value="boletos">💳 Boletos</TabsTrigger>*/}
                     <TabsTrigger value="quote">📋 Orçamento</TabsTrigger>
                   </TabsList>
+                </div>
+
+                {/* Preço ao vivo: muda enquanto a pessoa mexe em qualquer aba */}
+                <div className="z-10 rounded-xl border bg-background/90 p-4 shadow-sm backdrop-blur sm:sticky sm:top-0" aria-live="polite">
+                  <div className="grid grid-cols-2 gap-3 sm:flex sm:flex-wrap sm:items-end sm:gap-x-8">
+                    <div>
+                      <p className="text-xs text-muted-foreground">Preço final</p>
+                      <p className="text-2xl font-semibold tabular-nums">{formatarMoeda(calcularTotalFinal)}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">Mínimo (sem prejuízo)</p>
+                      <p className="font-medium tabular-nums">{formatarMoeda(preco.precoMinimo)}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">Lucro</p>
+                      <p className={`font-medium tabular-nums ${lucroReal < 0 ? "text-red-500" : "text-green-600"}`}>{formatarMoeda(lucroReal)}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">Horas</p>
+                      <p className="font-medium tabular-nums">
+                        {duracaoProjeto}h{duracaoProjeto > 0 && ` · ${formatarMoeda(calcularTotalFinal / duracaoProjeto)}/h`}
+                      </p>
+                    </div>
+                    <div className="col-span-2 min-w-[160px] flex-1">
+                      <div className="flex justify-between text-xs text-muted-foreground">
+                        <span>Margem real</span>
+                        <span className="tabular-nums">{preco.margemReal.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%</span>
+                      </div>
+                      <div className="mt-1 h-2 overflow-hidden rounded-full bg-muted">
+                        <div
+                          className={`h-full rounded-full transition-all duration-300 ${preco.margemReal < 0 ? "bg-red-500" : preco.margemReal < 10 ? "bg-amber-500" : "bg-green-500"}`}
+                          style={{ width: `${Math.min(Math.max(preco.margemReal, 0), 50) * 2}%` }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                  {preco.prejuizo && (
+                    <p className="mt-2 text-sm text-red-500">Este preço dá prejuízo: não cobre menos que {formatarMoeda(preco.precoMinimo)}.</p>
+                  )}
+                  {!preco.prejuizo && maoDeObraHora === 0 && (
+                    <p className="mt-2 text-xs text-muted-foreground">Sem mão de obra escolhida (aba Custos): o preço não inclui o salário de quem faz o serviço.</p>
+                  )}
                 </div>
 
                   <TabsContent value="setup" className="space-y-6">
@@ -2413,6 +2470,38 @@ function ServiceQuoteGeneratorContent() {
                             hoursPerDay={hoursPerDay}
                           />
                             </div>
+                          <div className="md:col-span-2 space-y-2">
+                            <div className="flex items-center justify-between gap-2">
+                              <Label htmlFor="horas-projeto">Horas do projeto</Label>
+                              <span className="text-xs text-muted-foreground">ou escolha o período no calendário</span>
+                            </div>
+                            <div className="flex items-center gap-3">
+                              <input
+                                type="range"
+                                aria-label="Horas do projeto"
+                                min={1}
+                                max={Math.max(400, duracaoProjeto)}
+                                value={duracaoProjeto}
+                                onChange={(e) => setDuracaoProjeto(Number(e.target.value))}
+                                className="flex-1 accent-primary"
+                              />
+                              <Input
+                                id="horas-projeto"
+                                type="number"
+                                min={1}
+                                className="w-24"
+                                value={duracaoProjeto}
+                                onChange={(e) => setDuracaoProjeto(Math.max(Number(e.target.value) || 0, 0))}
+                              />
+                            </div>
+                            <div className="flex flex-wrap gap-2">
+                              {[8, 20, 40, 80, 160, 320].map((h) => (
+                                <Button key={h} type="button" size="sm" variant={duracaoProjeto === h ? "default" : "outline"} onClick={() => setDuracaoProjeto(h)}>
+                                  {h}h
+                                </Button>
+                              ))}
+                            </div>
+                          </div>
                         </div>
                         <div>
                           <TooltipHelper content="Descrição detalhada do que será feito no serviço">
@@ -2451,18 +2540,18 @@ function ServiceQuoteGeneratorContent() {
                         <Card>
                           <CardContent className="p-4 text-center">
                             <TooltipHelper content="Valor dos impostos sobre o serviço">
-                              <p className="text-sm text-gray-600">Impostos ({dados.impostos}%)</p>
+                              <p className="text-sm text-gray-600">Impostos ({impostoPct.toLocaleString('pt-BR')}%)</p>
                             </TooltipHelper>
                             <p className="text-xl font-bold text-red-600">{formatarMoeda(calcularImpostos)}</p>
                           </CardContent>
                         </Card>
                         <Card>
                           <CardContent className="p-4 text-center">
-                            <TooltipHelper content="Preço base antes de descontos e acréscimos">
-                              <p className="text-sm text-gray-600">Preço Base</p>
+                            <TooltipHelper content="Preço com a sua margem, antes do desconto">
+                              <p className="text-sm text-gray-600">Preço Ideal</p>
                             </TooltipHelper>
                             <p className="text-xl font-bold text-primary">
-                              {formatarMoeda(calcularLucro + calcularImpostos)}
+                              {formatarMoeda(calcularTotalFinal + (dados.desconto || 0))}
                             </p>
                           </CardContent>
                         </Card>
@@ -2493,6 +2582,22 @@ function ServiceQuoteGeneratorContent() {
                           <CardTitle>Ajustes</CardTitle>
                         </CardHeader>
                         <CardContent className="space-y-4">
+                          <div>
+                            <div className="flex items-center justify-between">
+                              <Label htmlFor="margem-ajuste">Margem de lucro</Label>
+                              <span className="text-sm font-medium tabular-nums">{dados.margemLucro}%</span>
+                            </div>
+                            <input
+                              id="margem-ajuste"
+                              type="range"
+                              min={0}
+                              max={60}
+                              value={Math.min(dados.margemLucro, 60)}
+                              onChange={(e) => setDados((prev) => ({ ...prev, margemLucro: Number(e.target.value) }))}
+                              className="w-full accent-primary"
+                            />
+                            <p className="text-xs text-muted-foreground">Arraste e veja o preço mudar na barra do topo.</p>
+                          </div>
                           <div>
                             <TooltipHelper content="Valor de desconto a ser aplicado no total final">
                               <Label htmlFor="desconto">Desconto</Label>
@@ -2550,16 +2655,11 @@ function ServiceQuoteGeneratorContent() {
                   <TabsContent value="quote">
                     <OrcamentoDetalhado
                       dados={dados}
-                      calcularCustoOperacional={calcularCustoOperacional}
-                      calcularSubtotalGeral={calcularSubtotalGeral}
-                      calcularLucro={calcularLucro}
-                      calcularImpostos={calcularImpostos}
-                      calcularTotalFinal={calcularTotalFinal}
+                      total={calcularTotalFinal}
                       formatarMoeda={formatarMoeda}
-                      formatarData={formatarData}
                       gerarPDF={gerarPDF}
-                      
                       handleSaveOrcamento={handleSaveOrcamento}
+                      salvando={isSaving}
                     />
                     {/* Financial Summary */}
                     <Alert className="mt-6">

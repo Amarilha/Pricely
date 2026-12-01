@@ -34,8 +34,11 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html >
+    // translate="no" + notranslate: extensões de tradução (Trancy, Google Tradutor) reescrevem o texto e quebram o React
+    // (erro de hidratação, abas que não trocam). suppressHydrationWarning: só para os atributos que elas põem no <html>.
+    <html lang="pt-BR" translate="no" className="notranslate" suppressHydrationWarning>
       <head>
+        <meta name="google" content="notranslate" />
         <link rel="manifest" href="/manifest.json" />
         <meta name="theme-color" content="#000000" />
         <style>{`

@@ -1,306 +1,183 @@
 "use client"
 
-import React, { useState } from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Download, FileText } from "lucide-react";
-import { Switch } from "@/components/ui/switch";
-import { Label } from "@/components/ui/label";
+import React from "react"
+import { Button } from "@/components/ui/button"
+import { Download, Save } from "lucide-react"
 
-// Definindo as interfaces para as props do componente
-interface Company {
-  logoChar?: string;
-  nome?: string;
-  cnpj?: string;
-  endereco_rua?: string;
-  endereco_numero?: string;
-  endereco_cidade?: string;
-  endereco_estado?: string;
-  telefone?: string;
-}
+// Prévia na tela = o PDF que o cliente recebe (utils/orcamento-pdf.ts): mesmos blocos, sem custos internos e sem texto de exemplo.
+// Não importa o gerador do PDF para o jsPDF não entrar no carregamento da calculadora.
 
-interface Client {
-  nome?: string;
-  cpf?: string;
-  cnpj?: string;
-  endereco_rua?: string;
-  endereco_numero?: string;
-  endereco_cidade?: string;
-  endereco_estado?: string;
-  telefone?: string;
-}
-
-interface ServiceItem {
-  quantidade: number;
-  descricao: string;
-  precoUnitario: number;
-  totalItem: number;
-}
-
-interface VariableCost {
-  id: string
-  categoria: string
-  descricao: string
-  valor: number
-  unidade: string
-  quantidade: number
-  observacoes: string
-}
-
-interface FixedCost {
-    descricao: string;
-    valor: number;
-}
+type Endereco = { endereco_rua?: string; endereco_numero?: string; endereco_cidade?: string; endereco_estado?: string }
 
 interface QuoteData {
-  empresa: Company;
-  cliente: Client;
-  numeroOrdem?: string;
-  data?: string;
-  descricaoServico?: string;
-  enderecoCobranca?: string;
-  localPrestacao?: {
-    nome?: string;
-    tipoDocumento?: string;
-    documento?: string;
-    endereco?: {
-      rua?: string;
-      numero?: string;
-      cidade?: string;
-      estado?: string;
-    };
-  };
-  itens: ServiceItem[];
-  tempoExecucao?: number;
-  incluirSalarios?: boolean;
-  custosVariaveis: VariableCost[];
-  custosFixos: FixedCost[];
-  formaPagamento?: string;
-  desconto?: number;
-  acrescimos?: number;
-  dataEntrega?: string;
+  empresa: Endereco & { nome?: string; cnpj?: string; telefone?: string; email?: string }
+  cliente: Endereco & { nome?: string; cpf?: string; cnpj?: string; telefone?: string; email?: string }
+  numeroOrdem?: string
+  data?: string
+  dataEntrega?: string
+  descricaoServico?: string
+  itens: { quantidade: number; descricao: string }[]
+  custosVariaveis: { quantidade: number; unidade?: string; descricao: string }[]
+  formaPagamento?: string
+  condicoesPersonalizadas?: string
+  desconto?: number
 }
 
 interface OrcamentoDetalhadoProps {
-  dados: QuoteData;
-  calcularCustoOperacional: number;
-  calcularSubtotalGeral: number;
-  calcularLucro: number;
-  calcularImpostos: number;
-  calcularTotalFinal: number;
-  formatarMoeda: (value: number) => string;
-  formatarData: (date: string) => string;
-  gerarPDF: () => void;
-  handleSaveOrcamento: () => void;
+  dados: QuoteData
+  total: number
+  formatarMoeda: (value: number) => string
+  gerarPDF: () => void
+  handleSaveOrcamento: () => void
+  salvando?: boolean
 }
 
-const OrcamentoDetalhado: React.FC<OrcamentoDetalhadoProps> = ({
-  dados,
-  calcularCustoOperacional,
-  calcularSubtotalGeral,
-  calcularLucro,
-  calcularImpostos,
-  calcularTotalFinal,
-  formatarMoeda,
-  formatarData,
-  gerarPDF,
-  handleSaveOrcamento,
-}) => {
+const PAGAMENTO: Record<string, string> = { avista: "À vista", pix: "Pix", boleto: "Boleto bancário (30 dias)" }
+const VALIDADE_DIAS = 15 // o mesmo do PDF
+
+const data = (iso?: string) => (iso ? iso.slice(0, 10).split("-").reverse().join("/") : "")
+const somaDias = (iso: string, dias: number) => {
+  const [a, m, d] = iso.slice(0, 10).split("-").map(Number)
+  return new Date(a, m - 1, d + dias).toLocaleDateString("sv-SE")
+}
+const juntar = (...partes: (string | undefined | false)[]) => partes.filter((p) => p && p.trim()).join(" · ")
+const endereco = (e: Endereco) =>
+  juntar([e.endereco_rua, e.endereco_numero].filter(Boolean).join(", "), [e.endereco_cidade, e.endereco_estado].filter(Boolean).join("/"))
+
+const Rotulo = ({ children }: { children: React.ReactNode }) => (
+  <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-500">{children}</p>
+)
+
+const OrcamentoDetalhado: React.FC<OrcamentoDetalhadoProps> = ({ dados, total, formatarMoeda, gerarPDF, handleSaveOrcamento, salvando }) => {
+  const emissao = dados.data || new Date().toLocaleDateString("sv-SE")
+  const desconto = dados.desconto ?? 0
+  const linhas = [
+    ...dados.itens.filter((i) => i.descricao?.trim()).map((i) => [i.descricao.trim(), String(i.quantidade || 1)]),
+    ...dados.custosVariaveis
+      .filter((c) => c.descricao?.trim())
+      .map((c) => [c.descricao.trim(), `${c.quantidade || 1}${c.unidade ? ` ${c.unidade}` : ""}`]),
+  ]
+  const condicoes = [
+    ["Válido até", data(somaDias(emissao, VALIDADE_DIAS))],
+    ["Entrega", data(dados.dataEntrega)],
+    ["Pagamento", dados.formaPagamento ? PAGAMENTO[dados.formaPagamento] ?? dados.formaPagamento : ""],
+  ].filter(([, v]) => v)
+  const documento = dados.cliente.cpf ? `CPF ${dados.cliente.cpf}` : dados.cliente.cnpj ? `CNPJ ${dados.cliente.cnpj}` : ""
+
   return (
     <>
-      <div id="service-quote-pdf" className="bg-white">
-        <Card className="w-full max-w-4xl mx-auto bg-white p-4 sm:p-6 md:p-8 rounded-lg shadow-lg print:shadow-none">
-          <CardContent className="page-content">
-            {/* Header */}
-            <header className="flex flex-col sm:flex-row sm:justify-between items-center sm:items-start pb-4 border-b">
-              <div className="flex items-center">
-                <div className="mr-4">
-                  <div className="bg-primary text-white font-bold text-2xl w-20 h-10 flex items-center justify-center rounded">
-                    {dados.empresa.logoChar || "XX"}
-                  </div>
-                </div>
-                <div>
-                  <h2 className="text-xl font-bold text-gray-800">{dados.empresa.nome || "Nome da Empresa"}</h2>
-                  {dados.empresa && (
-                    <>
-                      <p className="text-sm text-gray-600">CNPJ {dados.empresa.cnpj || "00.000.000/0000-00"}</p>
-                      <p className="text-sm text-gray-600">
-                        {dados.empresa.endereco_rua || "Rua"}, {dados.empresa.endereco_numero || "Número"}
-                      </p>
-                      <p className="text-sm text-gray-600">
-                        {dados.empresa.endereco_cidade || "Cidade"}, {dados.empresa.endereco_estado || "Estado"}
-                      </p>
-                      <p className="text-sm text-gray-600">Telefone {dados.empresa.telefone || "(00) 0000-0000"}</p>
-                    </>
-                  )}
-                </div>
-              </div>
-              <div className="text-right">
-                <h1 className="text-3xl font-bold text-gray-800">ORÇAMENTO</h1>
-                <div className="mt-2 border border-gray-300 rounded-md p-2 text-left">
-                  <p className="text-sm text-gray-700">
-                    <span className="font-semibold">Ordem nº:</span> {dados.numeroOrdem}
-                  </p>
-                  <p className="text-sm text-gray-700">
-                    <span className="font-semibold">Data:</span> {formatarData(dados.data || '')}
-                  </p>
-                </div>
-              </div>
-            </header>
+      <div className="mx-auto w-full max-w-3xl rounded-xl bg-white p-6 text-gray-900 shadow-lg ring-1 ring-black/5 sm:p-10">
+        <header className="flex flex-col gap-4 border-b border-gray-200 pb-6 sm:flex-row sm:justify-between">
+          <div>
+            <h2 className="text-2xl font-bold">{dados.empresa.nome || "Orçamento"}</h2>
+            <p className="mt-1 text-sm text-gray-500">
+              {juntar(dados.empresa.cnpj && `CNPJ ${dados.empresa.cnpj}`, dados.empresa.telefone, dados.empresa.email)}
+            </p>
+            <p className="text-sm text-gray-500">{endereco(dados.empresa)}</p>
+          </div>
+          <div className="sm:text-right">
+            <Rotulo>Orçamento</Rotulo>
+            <p className="text-lg font-bold">{dados.numeroOrdem}</p>
+            <p className="text-sm text-gray-500">Emitido em {data(emissao)}</p>
+          </div>
+        </header>
 
-            {/* Client and Billing Information */}
-            <section className="mt-4">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="border border-gray-300 rounded-md">
-                  <div className="bg-primary text-white p-2 rounded-t-md font-semibold">Cliente</div>
-                  <div className="p-3 text-sm text-gray-700">
-                    <p>
-                      <strong>Nome:</strong> {dados.cliente.nome || "Nome do Cliente"}
-                    </p>
-                    <p>
-                      <strong>{dados.cliente.cpf ? "CPF" : "CNPJ"}:</strong> {dados.cliente.cpf || dados.cliente.cnpj || (dados.cliente.cpf ? "100.000.000-01" : "10.000.000/0000-01")}
-                    </p>
-                    <p>
-                      <strong>Endereço:</strong> {dados.cliente.endereco_rua || "Rua"},{" "}
-                      {dados.cliente.endereco_numero || "Número"} - {dados.cliente.endereco_cidade || "Cidade"},{" "}
-                      {dados.cliente.endereco_estado || "Estado"}
-                    </p>
-                    <p>
-                      <strong>Telefone:</strong> {dados.cliente.telefone || "(00) 0000-0000"}
-                    </p>
-                  </div>
+        <section className="grid gap-6 py-6 sm:grid-cols-2">
+          <div>
+            <Rotulo>Para</Rotulo>
+            <p className="mt-2 font-semibold">{dados.cliente.nome || "Escolha o cliente na aba Informações"}</p>
+            {[documento, juntar(dados.cliente.telefone, dados.cliente.email), endereco(dados.cliente)]
+              .filter(Boolean)
+              .map((l) => (
+                <p key={l} className="text-sm text-gray-500">{l}</p>
+              ))}
+          </div>
+          <div>
+            <Rotulo>Condições</Rotulo>
+            <dl className="mt-2 space-y-1 text-sm">
+              {condicoes.map(([nome, valor]) => (
+                <div key={nome} className="flex justify-between gap-4">
+                  <dt className="text-gray-500">{nome}</dt>
+                  <dd>{valor}</dd>
                 </div>
-                
-                <div className="border border-gray-300 rounded-md">
-                  <div className="bg-primary text-white p-2 rounded-t-md font-semibold">
-                    Descrição do serviço
-                  </div>
-                  <div className="p-3 text-sm text-gray-700">
-                    <p>{dados.descricaoServico || "Descrição do serviço"}</p>
-                  </div>
-                </div>
-              </div>
-            </section>
+              ))}
+            </dl>
+          </div>
+        </section>
 
-            {/* Items Table */}
-            <section className="mt-6">
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse border border-gray-300">
-                  <thead>
-                    <tr className="bg-primary text-white">
-                    <th className="p-2 border border-gray-300">Quantidade</th>
-                    <th className="p-2 border border-gray-300">Produto utilizado ou Serviço Prestado</th>
-                    <th className="p-2 text-right border border-gray-300">Preço Unitário</th>
-                    <th className="p-2 text-right border border-gray-300">Total</th>
+        {dados.descricaoServico?.trim() && (
+          <section className="pb-6">
+            <Rotulo>Serviço</Rotulo>
+            <p className="mt-2 whitespace-pre-line text-sm leading-relaxed">{dados.descricaoServico.trim()}</p>
+          </section>
+        )}
+
+        {linhas.length > 0 && (
+          <section className="pb-6">
+            <Rotulo>O que está incluído</Rotulo>
+            <table className="mt-2 w-full text-sm">
+              <thead>
+                <tr className="text-left text-[11px] uppercase text-gray-500">
+                  <th className="py-2 font-semibold">Descrição</th>
+                  <th className="py-2 text-right font-semibold">Qtd.</th>
+                </tr>
+              </thead>
+              <tbody>
+                {linhas.map(([descricao, qtd], i) => (
+                  <tr key={i} className="border-b border-gray-200">
+                    <td className="py-2">{descricao}</td>
+                    <td className="py-2 text-right">{qtd}</td>
                   </tr>
-                </thead>
-                <tbody className="text-gray-700">
-                  {/* Renderização dos itens principais */}
-                  {dados.itens.map((item, index) => (
-                    <tr key={`item-${index}`}>
-                      <td className="p-2 border border-gray-300">{item.quantidade}</td>
-                      <td className="p-2 border border-gray-300">{item.descricao}</td>
-                      <td className="p-2 text-right border border-gray-300">{formatarMoeda(item.precoUnitario)}</td>
-                      <td className="p-2 text-right border border-gray-300">{formatarMoeda(item.totalItem)}</td>
-                    </tr>
-                  ))}
+                ))}
+              </tbody>
+            </table>
+          </section>
+        )}
 
-                  {/* Custos Fixos Detalhados 
-                  {dados.custosFixos.map((custo, index) => {
-                    const isSalario = custo.descricao.toLowerCase().includes("salário") || custo.descricao.toLowerCase().includes("pró-labore");
-                    if (!dados.incluirSalarios && isSalario) return null;
-                    return (
-                      <tr key={`fixo-${index}`} className="text-xs bg-gray-50">
-                        <td className="p-2 border border-gray-300"></td>
-                        <td className="p-2 border border-gray-300 italic">{custo.descricao} (Custo Fixo)</td>
-                        <td className="p-2 text-right border border-gray-300">{formatarMoeda(custo.valor)}</td>
-                        <td className="p-2 text-right border border-gray-300">{formatarMoeda(custo.valor)}</td>
-                      </tr>
-                    );
-                  })}*/}
-                  {/* Custos Variáveis Detalhados */}
-                    {dados.custosVariaveis.map((custo, index) => (
-                      <tr key={`variavel-${index}`} className="text-xs bg-gray-50">
-                        <td className="p-2 border border-gray-300">{custo.quantidade} {custo.unidade}</td>
-                        <td className="p-2 border border-gray-300 italic">{custo.descricao} ({custo.categoria})</td>
-                        <td className="p-2 text-right border border-gray-300">{formatarMoeda(custo.valor)}</td>
-                        <td className="p-2 text-right border border-gray-300">{formatarMoeda(custo.valor * custo.quantidade)}</td>
-                      </tr>
-                    ))}
-
-                  {/* Linhas Vazias para preenchimento */}
-                  {Array.from({
-                    length: Math.max(0, 4 - dados.itens.length - (dados.custosFixos.length + dados.custosVariaveis.length)),
-                  }).map((_, index) => (
-                    <tr key={`empty-${index}`} className="h-8">
-                      <td className="p-2 border border-gray-300"></td>
-                      <td className="border border-gray-300"></td>
-                      <td className="border border-gray-300"></td>
-                      <td className="border border-gray-300"></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+        <section className="ml-auto w-full max-w-xs space-y-1 text-sm">
+          {desconto > 0 && (
+            <>
+              <div className="flex justify-between">
+                <span className="text-gray-500">Valor</span>
+                <span>{formatarMoeda(total + desconto)}</span>
               </div>
-            </section>
-
-            {/* Payment and Totals */}
-            <section className="mt-4">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
-                <div className="border border-gray-300 rounded-md h-full">
-                  <div className="bg-primary text-white p-2 rounded-t-md font-semibold">Forma de pagamento</div>
-                  <div className="p-3 text-sm text-gray-700">
-                    <p>{dados.formaPagamento || "Forma de pagamento"}</p>
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  
-                  {(dados.desconto ?? 0) > 0 && (
-                    <div className="flex justify-between items-center p-2">
-                      <span className="font-semibold text-gray-600">Desconto</span>
-                      <span className="text-red-600">-{formatarMoeda(dados.desconto ?? 0)}</span>
-                    </div>
-                  )}
-                  {(dados.acrescimos ?? 0) > 0 && (
-                    <div className="flex justify-between items-center p-2">
-                      <span className="font-semibold text-gray-600">Acréscimos</span>
-                      <span className="text-green-600">+{formatarMoeda(dados.acrescimos ?? 0)}</span>
-                    </div>
-                  )}
-                  <div className="flex justify-between items-center bg-gray-200 p-3 rounded-md">
-                    <span className="font-bold text-gray-800 text-lg">TOTAL</span>
-                    <span className="text-green-600 font-bold text-lg">{formatarMoeda(calcularTotalFinal)}</span>
-                  </div>
-                </div>
+              <div className="flex justify-between">
+                <span className="text-gray-500">Desconto</span>
+                <span>– {formatarMoeda(desconto)}</span>
               </div>
-            </section>
+            </>
+          )}
+          <div className="flex items-baseline justify-between border-t border-gray-200 pt-3">
+            <span className="font-semibold">Total</span>
+            <span className="text-2xl font-bold text-[#0071e3]">{formatarMoeda(total)}</span>
+          </div>
+        </section>
 
-            {/* Footer */}
-            <footer className="mt-8 pt-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-8">
-                <div className="text-center mt-8 self-end">
-                  <p className="bg-primary text-white font-bold p-2 rounded">nexprice.com.br</p>
-                </div>
-              </div>
-            </footer>
-          </CardContent>
-        </Card>
+        {dados.condicoesPersonalizadas?.trim() && (
+          <section className="pt-6">
+            <Rotulo>Observações</Rotulo>
+            <p className="mt-2 whitespace-pre-line text-sm">{dados.condicoesPersonalizadas.trim()}</p>
+          </section>
+        )}
+
+        <footer className="mt-10 grid gap-8 text-xs text-gray-500 sm:grid-cols-2">
+          <p className="border-t border-gray-300 pt-2">{dados.empresa.nome || "Empresa"}</p>
+          <p className="border-t border-gray-300 pt-2">De acordo: {dados.cliente.nome || "cliente"}</p>
+        </footer>
       </div>
 
-      {/* Action Buttons */}
-      <div className="flex justify-center gap-4 mt-6 print:hidden">
-        <Button onClick={gerarPDF} className="bg-primary hover:bg-primary/90">
-          <Download className="h-4 w-4 mr-2" />
+      <div className="mt-6 flex justify-center gap-3 print:hidden">
+        <Button onClick={gerarPDF}>
+          <Download className="mr-2 h-4 w-4" />
           Gerar PDF
         </Button>
-        <Button onClick={handleSaveOrcamento} variant="outline" className="bg-green-600 hover:bg-green-700 text-white">
-          <Download className="h-4 w-4 mr-2" />
-          Salvar Orçamento
+        <Button onClick={handleSaveOrcamento} variant="outline" disabled={salvando}>
+          <Save className="mr-2 h-4 w-4" />
+          {salvando ? "Salvando..." : "Salvar Orçamento"}
         </Button>
       </div>
     </>
-  );
-};
+  )
+}
 
-export default OrcamentoDetalhado;
+export default OrcamentoDetalhado
