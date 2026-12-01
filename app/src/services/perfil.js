@@ -1,7 +1,10 @@
 // Perfil financeiro da empresa (Fase 2 do PLANO-PRODUTO.md; dados e validações em DADOS-COLETA.md).
-import { aliquotaSimples, LIMITE_MEI, FATOR_R_MINIMO } from './simples.js';
+import { aliquotaSimples, LIMITE_MEI, LIMITE_SIMPLES, FATOR_R_MINIMO } from './simples.js';
 
 export const ENCARGOS_CLT = 29; // % sobre salários (13º, férias + 1/3, FGTS) nos Anexos I, II, III e V
+export const CPP_ANEXO_IV = 20; // no Anexo IV o INSS patronal (20% da folha e do pró-labore) é pago fora do DAS
+/** Encargos da empresa sobre salários, em %, conforme o anexo. */
+export const encargosDe = (anexo) => ENCARGOS_CLT + (anexo === 'IV' ? CPP_ANEXO_IV : 0);
 
 // Tipo de serviço → anexo do Simples. 'R' = sujeito ao Fator R (III ou V conforme a folha).
 // shortcut: mapeamento por tipo, não por CNAE; o contador confirma. Usar o CNAE (A20) quando ele for coletado.
@@ -28,6 +31,7 @@ export const PADRAO = {
   salarios: 0,
   diasSemana: 5,
   horasDia: 8,
+  pessoas: 1, // quem faz o serviço cobrado (sócios + funcionários): multiplica as horas
   precoHoraAtual: 0,
   pctFaturavel: 70,
   taxasPct: 0,
@@ -36,6 +40,9 @@ export const PADRAO = {
   reservaPct: 5,
   margemPct: 20,
   caixa: 0,
+  dividas: 0, // saldo devedor total (cartão, cheque especial, empréstimos)
+  jurosDividaMes: 0, // % ao mês, média das dívidas
+  caixaEm: null, // AAAA-MM-DD em que o dinheiro em caixa foi informado (o servidor preenche)
 };
 
 const num = (v, min, max) => {
@@ -44,15 +51,17 @@ const num = (v, min, max) => {
 };
 
 /** Limpa o que veio do formulário/API: só campos conhecidos, números dentro de limites físicos. */
-export function normalizarPerfil(entrada = {}) {
+export function normalizarPerfil(entrada) {
+  entrada ??= {};
   const p = { ...PADRAO };
   if (entrada.regime === 'MEI' || entrada.regime === 'ME') p.regime = entrada.regime;
   if (TIPOS_SERVICO[entrada.tipoServico]) p.tipoServico = entrada.tipoServico;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(entrada.caixaEm ?? '')) p.caixaEm = entrada.caixaEm;
   const limites = {
     rbt12: [0, 1e9], custoFixoMensal: [0, 1e8], proLabore: [0, 1e8], salarios: [0, 1e8],
-    diasSemana: [1, 7], horasDia: [1, 24], precoHoraAtual: [0, 1e6], pctFaturavel: [10, 100],
+    diasSemana: [1, 7], horasDia: [1, 24], pessoas: [1, 500], precoHoraAtual: [0, 1e6], pctFaturavel: [10, 100],
     taxasPct: [0, 50], comissaoPct: [0, 50], inadimplenciaPct: [0, 50], reservaPct: [0, 50],
-    margemPct: [0, 90], caixa: [-1e9, 1e9],
+    margemPct: [0, 90], caixa: [-1e9, 1e9], dividas: [0, 1e9], jurosDividaMes: [0, 30],
   };
   for (const [campo, [min, max]] of Object.entries(limites)) {
     if (entrada[campo] !== undefined && entrada[campo] !== '') {
@@ -73,10 +82,11 @@ export function calcularPerfil(perfil, { custosFixosLista = null } = {}) {
   const simples = p.regime === 'MEI' ? null : aliquotaSimples({ anexo, rbt12: p.rbt12, folha12 });
   const aliquota = simples ? simples.aliquota : 0;
 
-  // Horas que viram cobrança no mês: dias/semana × 52 semanas ÷ 12 × horas/dia × % faturável.
-  const horasFaturaveisMes = (p.diasSemana * 52 / 12) * p.horasDia * p.pctFaturavel / 100;
+  // Horas que viram cobrança no mês: dias/semana × 52 semanas ÷ 12 × horas/dia × pessoas × % faturável.
+  const horasFaturaveisMes = (p.diasSemana * 52 / 12) * p.horasDia * p.pessoas * p.pctFaturavel / 100;
   // Custo do mês para manter a empresa e pagar as pessoas (salário CLT com encargos).
-  const custoMensal = custoFixo + p.proLabore + p.salarios * (1 + ENCARGOS_CLT / 100);
+  const cpp = p.regime === 'ME' && anexo === 'IV' ? (CPP_ANEXO_IV / 100) * p.proLabore : 0;
+  const custoMensal = custoFixo + p.proLabore + cpp + p.salarios * (1 + encargosDe(p.regime === 'ME' ? anexo : null) / 100);
   const custoHora = horasFaturaveisMes > 0 ? custoMensal / horasFaturaveisMes : 0;
 
   // Deduções sobre a venda (D): imposto + taxas + comissão + calote + reserva.
@@ -87,7 +97,8 @@ export function calcularPerfil(perfil, { custosFixosLista = null } = {}) {
   const precoHoraIdeal = custoHora / divisorIdeal;
 
   // Sem custos variáveis no perfil: a margem de contribuição estimada é o que sobra depois das deduções.
-  const pontoEquilibrio = custoMensal / divisorMinimo;
+  // A reserva fica de fora: ela é uma sobra que se guarda, não um custo (com ela o equilíbrio ficava acima do real).
+  const pontoEquilibrio = custoMensal / Math.max(1 - deducoes + p.reservaPct / 100, 0.05);
 
   const diferencaPreco = p.precoHoraAtual > 0 && precoHoraIdeal > 0 ? (p.precoHoraAtual / precoHoraIdeal - 1) * 100 : null;
 
@@ -103,6 +114,8 @@ export function calcularPerfil(perfil, { custosFixosLista = null } = {}) {
       anexoAplicado: simples.anexoAplicado,
       faltaPorMes,
       economiaAno: faltaPorMes > 0 ? p.rbt12 * (noV - noIII) / 100 : 0,
+      // Se a folha subir pelo pró-labore, o sócio paga 11% de INSS sobre o aumento (o IRPF depende de cada um e fica de fora).
+      economiaLiquidaAno: faltaPorMes > 0 ? p.rbt12 * (noV - noIII) / 100 - faltaPorMes * 12 * 0.11 : 0,
     };
   }
 
@@ -151,6 +164,12 @@ export function validarPerfil(perfil, { custosFixosLista = null } = {}) {
     add('margemPct', 'Margem fora do comum para serviços. Margem é o lucro sobre o preço de venda (não é markup).');
   if (p.taxasPct > 15)
     add('taxasPct', 'Taxa alta. Confira se não é o total de todas as parcelas.');
+  if (p.regime === 'ME' && p.rbt12 > LIMITE_SIMPLES)
+    add('rbt12', 'Acima de R$ 4,8 milhões por ano a empresa sai do Simples Nacional: o imposto calculado aqui não vale. Fale com o contador.');
+  if (p.margemPct + p.taxasPct + p.comissaoPct + p.inadimplenciaPct + p.reservaPct >= 90)
+    add('margemPct', 'Margem, taxas, calote e reserva somam 90% ou mais do preço: o preço sai muitas vezes maior que o custo. Reveja esses percentuais.');
+  if (p.dividas > 0 && p.jurosDividaMes === 0)
+    add('jurosDividaMes', 'Informe os juros das dívidas: é por eles que sabemos se vale quitar antes de guardar dinheiro.');
   if (p.regime === 'ME' && p.proLabore === 0)
     add('proLabore', 'Sem pró-labore, o preço não paga o seu trabalho. Informe quanto você precisa tirar por mês.');
   return avisos;

@@ -31,6 +31,7 @@ export default function DashboardPage() {
         custosFixosMensais: empresa.custosFixos,
         orcamentos: daEmpresa,
         maoDeObraPerfil: perfil ? perfil.custoMensal - perfil.custoFixo : 0,
+        reservaPct: perfil?.perfil.reservaPct ?? 0,
         horasDisponiveisMes: perfil?.horasFaturaveisMes ?? 0,
       })
     : null

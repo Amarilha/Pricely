@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { getMaoDeObra, createMaoDeObra, deleteMaoDeObra } from '@/app/src/services/routes.js'
 import { getUserId } from '@/app/src/config/firebaseAdmin.js'
+import { lerJson, numero, LIMITE_TEXTO } from '@/app/src/config/requisicao.js'
 
 const naoAutenticado = () => NextResponse.json({ error: 'Usuário não autenticado' }, { status: 401 })
 
@@ -22,9 +23,15 @@ export async function POST(request) {
     const userId = await getUserId(request)
     if (!userId) return naoAutenticado()
 
-    const { laborName, rateToSave } = await request.json()
-    if (!laborName || rateToSave === undefined) {
+    const { dados, resposta } = await lerJson(request)
+    if (resposta) return resposta
+    const { laborName } = dados
+    const rateToSave = numero(dados.rateToSave)
+    if (typeof laborName !== 'string' || !laborName.trim() || !Number.isFinite(rateToSave) || rateToSave <= 0) {
       return NextResponse.json({ error: 'Dados incompletos' }, { status: 400 })
+    }
+    if (laborName.length > LIMITE_TEXTO) {
+      return NextResponse.json({ error: `Nome com no máximo ${LIMITE_TEXTO} caracteres` }, { status: 400 })
     }
 
     const newLabor = await createMaoDeObra({ id_user: userId, laborName, rateToSave })

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fluxoMensal, contasEmAberto, dre, margemPorCliente, inadimplencia } from '../services/caixa.js';
+import { fluxoMensal, contasEmAberto, dre, margemPorCliente, inadimplencia, saldoAtual } from '../services/caixa.js';
 
 const perto = (a, b) => assert.ok(Math.abs(a - b) < 0.01, `${a} != ${b}`);
 const hoje = new Date(2026, 10, 20, 12); // 20/11/2026
@@ -97,4 +97,57 @@ test('inadimplência: valor em atraso e atraso médio dos que pagaram', () => {
   perto(r.taxa, 0.1);
   perto(r.pagosComAtraso, 0.5);
   perto(r.atrasoMedioDias, 10);
+});
+
+test('DRE do mês em andamento: uma conta lançada não apaga as que faltam lançar', () => {
+  const r = dre({ hoje, orcamentos: [], mes: '2026-11', custosMensais: 10065, lancamentos: [saida({ valor: 50, vencimento: '2026-11-05', categoria: 'outro' })] });
+  perto(r.despesas, 10065);
+  assert.equal(r.despesasEstimadas, true);
+  const fechado = dre({ hoje, orcamentos: [], mes: '2026-10', custosMensais: 10065, lancamentos: [saida({ valor: 9000, vencimento: '2026-10-05' })] });
+  perto(fechado.despesas, 9000); // mês fechado: vale o lançado
+});
+
+test('DRE do MEI: o DAS lançado como imposto entra no resultado', () => {
+  const orcamentos = [{ total: 3000, status: 'pago', data_status: '2026-11-03', resumo: resumo({}) }];
+  const das = [saida({ valor: 76.9, vencimento: '2026-11-20', categoria: 'imposto' })];
+  perto(dre({ hoje, orcamentos, mes: '2026-11', lancamentos: das, regime: 'MEI' }).impostos, 76.9);
+  perto(dre({ hoje, orcamentos, mes: '2026-11', lancamentos: das }).impostos, 0); // ME: o DAS é das vendas do mês anterior
+});
+
+test('saldo de hoje = informado no perfil + entradas − saídas depois da data; o gráfico termina nele', () => {
+  const orcamentos = [
+    { total: 1000, status: 'pago', data_pagamento: '2026-11-15' },
+    { total: 700, status: 'pago', data_pagamento: '2026-11-01' }, // antes do perfil: já estava no saldo informado
+  ];
+  const lancamentos = [saida({ valor: 300, vencimento: '2026-11-12', data_pagamento: '2026-11-12' })];
+  const saldo = saldoAtual({ caixaInformado: 5000, desde: '2026-11-10 14:00:00', lancamentos, orcamentos });
+  perto(saldo, 5700);
+  const serie = fluxoMensal({ hoje, meses: 2, lancamentos, orcamentos, saldoHoje: saldo });
+  perto(serie[1].saldo, 5700);
+  perto(serie[0].saldo, 5700 - serie[1].resultado);
+});
+
+test('previsão de 30 dias soma o saldo de hoje e os custos ainda não lançados', () => {
+  const c = contasEmAberto({ hoje, lancamentos: [], orcamentos: [{ total: 2000, status: 'aprovado', data_prevista_pagamento: '2026-12-01' }], saldoHoje: 4000, custosMensais: 3000 });
+  perto(c.previsao.sai, 3000);
+  perto(c.previsao.saldoFinal, 3000);
+  perto(c.previsao.entraAtrasado, 0);
+});
+
+test('previsão separa o que entra mas já está atrasado', () => {
+  const c = contasEmAberto({ hoje, lancamentos: [{ tipo: 'entrada', valor: 300, vencimento: '2026-11-01' }], orcamentos: [
+    { total: 2000, status: 'aprovado', data_prevista_pagamento: '2026-11-10' },
+    { total: 500, status: 'aprovado', data_prevista_pagamento: '2026-12-01' },
+  ] });
+  perto(c.previsao.entra, 2800);
+  perto(c.previsao.entraAtrasado, 2300);
+});
+
+test('inadimplência separa atraso recente de calote (mais de 90 dias)', () => {
+  const r = inadimplencia([
+    { total: 1000, status: 'aprovado', data_prevista_pagamento: '2026-11-10' },
+    { total: 400, status: 'aprovado', data_prevista_pagamento: '2026-07-01' },
+  ], { hoje });
+  perto(r.valorEmAtraso, 1400);
+  perto(r.valorCalote, 400);
 });

@@ -12,7 +12,7 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { apiFetch } from "@/app/src/services/estadoAuth.js"
-import { CATEGORIAS, contasEmAberto, dre, fluxoMensal, inadimplencia } from "@/app/src/services/caixa.js"
+import { CATEGORIAS, contasEmAberto, dre, fluxoMensal, inadimplencia, saldoAtual } from "@/app/src/services/caixa.js"
 import { formatarData, formatarMoeda, useOrcamentos } from "@/hooks/use-orcamentos"
 import { useEmpresas } from "@/hooks/use-empresas"
 
@@ -59,9 +59,14 @@ export default function CaixaPage() {
   const perfil = empresa?.perfil?.calculo
   const custosMensais = (empresa?.custosFixos ?? 0) + (perfil ? perfil.custoMensal - perfil.custoFixo : 0)
 
-  const serie = fluxoMensal({ lancamentos: lancs, orcamentos: daEmpresa }).map((m) => ({ ...m, name: nomeMes(m.mes) }))
-  const contas = contasEmAberto({ lancamentos: lancs, orcamentos: daEmpresa })
-  const resultado = dre({ lancamentos: lancs, orcamentos: daEmpresa, mes: mesDre, custosMensais })
+  // Saldo no banco hoje: o do Perfil, corrigido pelo que entrou e saiu depois que ele foi salvo.
+  const saldoHoje = empresa?.perfil
+    ? saldoAtual({ caixaInformado: empresa.perfil.perfil.caixa, desde: empresa.perfil.perfil.caixaEm ?? empresa.perfil.atualizadoEm, lancamentos: lancs, orcamentos: daEmpresa })
+    : null
+  const serie = fluxoMensal({ lancamentos: lancs, orcamentos: daEmpresa, saldoHoje }).map((m) => ({ ...m, name: nomeMes(m.mes) }))
+  const contas = contasEmAberto({ lancamentos: lancs, orcamentos: daEmpresa, saldoHoje, custosMensais })
+  const fimPrevisto = contas.previsao.saldoFinal ?? contas.previsao.resultado
+  const resultado = dre({ lancamentos: lancs, orcamentos: daEmpresa, mes: mesDre, custosMensais, regime: empresa?.perfil?.perfil?.regime })
   const inad = inadimplencia(daEmpresa)
   const mesAtual = serie[serie.length - 1]
   const inadPerfil = empresa?.perfil?.perfil?.inadimplenciaPct
@@ -124,7 +129,12 @@ export default function CaixaPage() {
     { titulo: "Caixa do mês", valor: formatarMoeda(mesAtual?.resultado ?? 0), detalhe: `${formatarMoeda(mesAtual?.entradas ?? 0)} entraram, ${formatarMoeda(mesAtual?.saidas ?? 0)} saíram`, icone: Wallet },
     { titulo: "A receber", valor: formatarMoeda(contas.totalAReceber), detalhe: "orçamentos aprovados e entradas em aberto", icone: ArrowDownCircle },
     { titulo: "A pagar", valor: formatarMoeda(contas.totalAPagar), detalhe: `${contas.pagarAtrasadas.length} conta(s) vencida(s)`, icone: ArrowUpCircle },
-    { titulo: "Próximos 30 dias", valor: formatarMoeda(contas.previsao.resultado), detalhe: `entra ${formatarMoeda(contas.previsao.entra)}, sai ${formatarMoeda(contas.previsao.sai)}`, icone: CalendarClock },
+    {
+      titulo: saldoHoje === null ? "Próximos 30 dias" : "Saldo em 30 dias",
+      valor: formatarMoeda(fimPrevisto),
+      detalhe: `${saldoHoje === null ? "" : `hoje ${formatarMoeda(saldoHoje)}, `}entra ${formatarMoeda(contas.previsao.entra)}${contas.previsao.entraAtrasado > 0 ? ` (${formatarMoeda(contas.previsao.entraAtrasado)} já atrasado)` : ""}, sai ${formatarMoeda(contas.previsao.sai)}`,
+      icone: CalendarClock,
+    },
   ]
 
   const linhasDre: [string, number, string?][] = [
@@ -180,12 +190,12 @@ export default function CaixaPage() {
             ))}
           </div>
 
-          {contas.previsao.resultado < 0 && (
+          {fimPrevisto < 0 && (
             <div className={`${aviso} bg-red-500/10`}>
               <AlertTriangle className="h-4 w-4 shrink-0 text-red-500" />
               <span>
-                <strong>Caixa no vermelho nos próximos 30 dias:</strong> vão sair {formatarMoeda(contas.previsao.sai)} e a previsão de entrada é{" "}
-                {formatarMoeda(contas.previsao.entra)}. Cobre os clientes em atraso ou negocie os vencimentos.
+                <strong>Caixa no vermelho nos próximos 30 dias:</strong>{saldoHoje !== null && <> com {formatarMoeda(saldoHoje)} hoje,</>} vão sair{" "}
+                {formatarMoeda(contas.previsao.sai)} e a previsão de entrada é {formatarMoeda(contas.previsao.entra)}. Cobre os clientes em atraso ou negocie os vencimentos.
               </span>
             </div>
           )}
@@ -194,7 +204,10 @@ export default function CaixaPage() {
             <Card>
               <CardHeader>
                 <CardTitle>Entradas × saídas</CardTitle>
-                <CardDescription>Dinheiro pago nos últimos 6 meses; a linha é o saldo acumulado</CardDescription>
+                <CardDescription>
+                  Dinheiro pago nos últimos 6 meses;{" "}
+                  {saldoHoje === null ? "a linha é o acumulado do período (preencha o dinheiro em caixa no Perfil para ver o saldo real)" : "a linha é o saldo no banco no fim de cada mês"}
+                </CardDescription>
               </CardHeader>
               <CardContent className="h-[300px]">
                 <ResponsiveContainer width="100%" height="100%">
@@ -259,7 +272,8 @@ export default function CaixaPage() {
                     {inad.taxa === null
                       ? "Marque a data prevista de pagamento nos orçamentos aprovados para medir."
                       : <>
-                          {pct(inad.taxa)} do vendido está em atraso ({formatarMoeda(inad.valorEmAtraso)}).
+                          {pct(inad.taxa)} do vendido está em atraso ({formatarMoeda(inad.valorEmAtraso)})
+                          {inad.valorCalote > 0 ? <>, sendo {formatarMoeda(inad.valorCalote)} há mais de 90 dias (calote provável: cobre ou negocie)</> : null}.
                           {inad.pagosComAtraso !== null && <> {pct(inad.pagosComAtraso)} dos clientes que pagaram, pagaram atrasado
                             {inad.atrasoMedioDias ? <>, em média {Math.round(inad.atrasoMedioDias)} dias</> : null}.</>}
                           {inadPerfil !== undefined && inad.taxa * 100 > inadPerfil && (

@@ -661,7 +661,7 @@ export function MaoDeObra({ onLaborSelect }: MaoDeObraProps) {
 
       {/* Diálogo de erro */}
       <Dialog open={showErrorDialog} onOpenChange={setShowErrorDialog}>
-        <DialogContent>
+        <DialogContent aria-describedby={undefined}>
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <AlertCircle className="h-5 w-5 text-destructive" />
@@ -681,7 +681,7 @@ export function MaoDeObra({ onLaborSelect }: MaoDeObraProps) {
 
       {/* Diálogo de sucesso */}
       <Dialog open={showSuccessDialog} onOpenChange={setShowSuccessDialog}>
-        <DialogContent>
+        <DialogContent aria-describedby={undefined}>
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <CheckCircle className="h-5 w-5 text-green-600" />
@@ -691,7 +691,7 @@ export function MaoDeObra({ onLaborSelect }: MaoDeObraProps) {
           <div className="py-4">
             <Alert className="border-green-600 bg-green-50">
               <AlertDescription className="text-green-800">
-                Mão de obra "{laborName}" salva com sucesso!
+                Mão de obra &ldquo;{laborName}&rdquo; salva com sucesso!
               </AlertDescription>
             </Alert>
           </div>

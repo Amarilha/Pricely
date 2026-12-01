@@ -19,6 +19,15 @@ test('custo por hora inclui custos fixos, pró-labore e salário com encargos', 
   perto(r.custoHora, 10065 / horas);
 });
 
+test('equipe de 3 pessoas: o triplo de horas e um terço do custo por hora', () => {
+  const um = calcularPerfil(aurora);
+  const tres = calcularPerfil({ ...aurora, pessoas: 3 });
+  perto(tres.horasFaturaveisMes, um.horasFaturaveisMes * 3);
+  perto(tres.custoHora, um.custoHora / 3);
+  perto(tres.custoMensal, um.custoMensal); // o custo do mês não muda
+  assert.equal(normalizarPerfil({}).pessoas, 1); // perfis antigos continuam com 1
+});
+
 test('Fator R de design: folha de 60 mil em 300 mil (20%) cai no Anexo V', () => {
   const r = calcularPerfil(aurora);
   assert.equal(r.anexo, 'R');
@@ -34,7 +43,7 @@ test('preço ideal e mínimo por hora com todas as deduções no divisor', () =>
   const d = (16.5 + 3.5 + 0 + 2 + 5) / 100; // 27%
   perto(r.precoHoraMinimo, r.custoHora / (1 - d));
   perto(r.precoHoraIdeal, r.custoHora / (1 - d - 0.2));
-  perto(r.pontoEquilibrio, r.custoMensal / (1 - d));
+  perto(r.pontoEquilibrio, r.custoMensal / (1 - d + 0.05)); // a reserva (5%) não é custo: fica fora do equilíbrio
   assert.ok(r.diferencaPreco < 0, 'R$ 90/h está abaixo do ideal');
 });
 
@@ -65,4 +74,22 @@ test('normalizar descarta campo desconhecido e segura valores absurdos', () => {
   assert.equal(p.horasDia, 24);
   assert.equal(p.margemPct, 20);
   assert.equal(p.hack, undefined);
+});
+
+test('Anexo IV (obra): INSS patronal de 20% sobre pró-labore e salários entra no custo', () => {
+  const r = calcularPerfil({ ...aurora, tipoServico: 'obra', proLabore: 5000, salarios: 2000 });
+  perto(r.custoMensal, 4050 + 5000 * 1.2 + 2000 * 1.49);
+});
+
+test('Fator R: economia líquida desconta o INSS de 11% do pró-labore extra', () => {
+  const r = calcularPerfil(aurora);
+  perto(r.fatorR.economiaLiquidaAno, r.fatorR.economiaAno - 2000 * 12 * 0.11);
+});
+
+test('avisos: fora do Simples, percentuais que somam 90% e dívida sem juros; perfil nulo não quebra', () => {
+  const campos = (p) => validarPerfil({ ...aurora, ...p }).map((a) => a.texto);
+  assert.ok(campos({ rbt12: 10e6 }).some((t) => t.includes('sai do Simples')));
+  assert.ok(campos({ margemPct: 60, reservaPct: 30 }).some((t) => t.includes('90%')));
+  assert.ok(campos({ dividas: 5000 }).some((t) => t.includes('juros das dívidas')));
+  assert.doesNotThrow(() => calcularPerfil(null));
 });

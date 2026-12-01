@@ -2,7 +2,8 @@
 
 # Etapa base
 FROM node:22-alpine AS base
-RUN apk add --no-cache libc6-compat
+# tzdata: o alpine não traz fusos; sem ele o TZ abaixo é ignorado e date('now','localtime') sai em UTC
+RUN apk add --no-cache libc6-compat tzdata
 WORKDIR /app
 
 # Etapa de dependências
@@ -48,6 +49,8 @@ WORKDIR /app
 
 ENV NODE_ENV=production
 ENV PORT=3000
+# Datas do servidor (data_status, data_pagamento) no fuso do Brasil, não em UTC
+ENV TZ=America/Sao_Paulo
 
 # Cria usuário seguro
 RUN addgroup --system --gid 1001 nodejs && \

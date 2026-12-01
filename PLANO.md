@@ -32,6 +32,10 @@ Decisões: o **login com Google (Firebase)** e o **AdSense** continuam; o resto 
 - [x] Fase 4: aba Caixa (tabela Lancamento): contas a pagar e outras entradas, botão "lançar custos fixos do mês", vendas pagas entram sozinhas no caixa; entradas × saídas com saldo acumulado; previsão de 30 dias com alerta de caixa no vermelho; DRE do mês (vendas − impostos − taxas − variáveis − custos fixos e salários lançados, ou estimados pelo cadastro); inadimplência medida (valor em atraso, % que paga atrasado, atraso médio, comparada ao % do perfil); lucro e margem por cliente nos Relatórios. Histórico de teste jun–dez/2026 (91 lançamentos)
 - [ ] Fase 4 (resto): conciliação bancária / importar extrato OFX, contas recorrentes automáticas, centro de custo
 - [x] Fase 5: aba Decisões: diagnóstico do último mês fechado (vendido × equilíbrio, lucro, alertas e uma ação), semáforo de saúde com 6 indicadores (margem líquida, meses de reserva, ocupação, conversão, maior cliente, inadimplência) e o que fazer em cada um, simulador "E se...?" (mudar o preço, contratar com Fator R, novo custo fixo), meses fortes e fracos com a reserva sazonal; preço de mercado opcional na Calculadora com comparação ao mínimo e ao ideal
+- [x] Fase 6: aba Investimento (divisão do caixa em potes: dono, operação, reserva, dívidas, lucro; ajusta pela reserva e por dívida cara; meta de reserva de 1 e 3 meses; ordem do que fazer; só tipos de aplicação, aviso CVM 20) e aba Notícias (setor da empresa, impostos/MEI, juros e crédito; RSS de Google Notícias, Receita, Contábeis, Sebrae, Agência Brasil; cache de 1 h). Dívidas e juros no Perfil. Evidências em `docs/investimento-evidencias.md`
+- [x] Auditoria de confiabilidade (01/12/2026): DRE não apaga mais custos estimados por um lançamento; DAS do MEI no DRE; saldo real (perfil + movimento) na reserva, no gráfico e na previsão de 30 dias (que soma custos ainda não lançados); calote (> 90 dias) separado do atraso; CPP de 20% no Anexo IV; ponto de equilíbrio sem a reserva; simulador de preço desconta imposto e taxas; alerta de margem de contribuição negativa; diagnóstico não diz "tudo no verde" sem dados; Fator R com economia líquida; avisos de fora do Simples e de percentuais ≥ 90%
+- [x] Teste com software house (01/12/2026, "Código Norte Software": ME, TI, 3 pessoas, 10 orçamentos set–dez): campo "pessoas" no Perfil (a hora saía R$ 421 em vez de R$ 140 porque contava só 1 pessoa); equilíbrio da Home igual ao do Perfil (a reserva não é custo); previsão de 30 dias mostra quanto do "entra" já está atrasado; ocupação do semáforo e sazonalidade pelo mês fechado (o mês corrente ficava vermelho no dia 1º); Investimento sugere o mês passado no início do mês, divide dono × operação pelo custo real e avisa quando o mês não paga os custos; Relatórios por empresa
+- [ ] Faturamento (consultor, nota 4/10): cobrar orçamentos sem resposta (WhatsApp), reativar clientes parados, meta do mês em orçamentos e horas, lucro por tipo de serviço, origem das vendas
 - [ ] Fase 5 (resto): faixas do semáforo ajustáveis, diagnóstico enviado por e-mail no dia 1º, preço de mercado por tipo de serviço (hoje é por orçamento)
 
 ## Fase 2: para testar o dashboard
@@ -47,10 +51,12 @@ Decisões: o **login com Google (Firebase)** e o **AdSense** continuam; o resto 
 
 ## Fase 4: build confiável e limpeza
 - [x] Tirar o `ignoreBuildErrors` e o `ignoreDuringBuilds` e corrigir os erros (corrigidos: cadastro com Google não redirecionava, link /pagamento quebrado, `params` do Next 15)
-- [ ] ESLint: o `eslint.config.mjs` usa `eslint-config-next`, que não está instalado, então o lint não roda
+- [x] ESLint: `eslint-config-next` instalado, o lint roda no build (0 erros; `any` virou aviso). Restam ~135 avisos: imports sem uso e `<img>`
 - [x] CI: `npm ci && npm test && npm run build` (`.github/workflows/ci.yml`)
 - [x] Deixar um só `next.config` e um só lockfile (apagar `next.config.ts` e `pnpm-lock.yaml`)
-- [ ] Manter só `components/ui`; apagar as calculadoras não usadas; escolher Recharts e remover MUI, PrimeReact e Chart.js
+- [x] Manter só `components/ui`; apagar as calculadoras não usadas; escolher Recharts e remover MUI, PrimeReact e Chart.js (01/12/2026: 143 arquivos que nenhuma página alcançava apagados; dependências de 68 para 35; calculadora de 449 kB para 291 kB)
+- [x] PDF do orçamento desenhado direto no jsPDF 4 (antes: foto da tela com html2canvas): texto nítido e copiável, ~10 KB, sem custos internos nem texto de exemplo, validade, entrega, pagamento, observações e aceite; carregado só no clique. jsPDF 2 → 4 tirou a falha crítica (npm audit: 39 → 23, nenhuma crítica)
+- [ ] Peso restante: as páginas com gráfico (Home, Caixa, Decisões, Relatórios) carregam o Recharts junto (~330 kB); dá para carregá-lo sob demanda
 - [x] Remover os `console.log` com dados de clientes (LGPD)
 - [x] Site: "Consultor IA" (removido) trocado por "Decisões" nos planos e recursos
 - [ ] Site: os depoimentos parecem inventados (fotos de exemplo); trocar por depoimentos reais ou tirar a seção

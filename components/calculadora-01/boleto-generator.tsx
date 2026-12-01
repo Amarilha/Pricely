@@ -89,6 +89,10 @@ export function BoletoGenerator({
     })
   }
 
+  // O boleto é montado como HTML e escrito na janela nova: texto digitado pelo usuário precisa ser escapado.
+  const esc = (v: unknown) =>
+    String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!)
+
   const formatarData = (data: string) => {
     return new Date(data).toLocaleDateString("pt-BR")
   }
@@ -175,23 +179,23 @@ export function BoletoGenerator({
           <div class="boleto">
             <!-- Cabeçalho -->
             <div class="header">
-              <div class="banco-logo">${bancos.find((b) => b.codigo === boletoData.cedente.banco)?.nome || "Banco"}</div>
-              <div class="codigo-banco">${boletoData.cedente.banco}-${Math.floor(Math.random() * 10)}</div>
+              <div class="banco-logo">${esc(bancos.find((b) => b.codigo === boletoData.cedente.banco)?.nome || "Banco")}</div>
+              <div class="codigo-banco">${esc(boletoData.cedente.banco)}-${Math.floor(Math.random() * 10)}</div>
               <div style="clear: both;"></div>
             </div>
             
             <!-- Linha Digitável -->
-            <div class="linha-digitavel">${parcela.linhaDigitavel}</div>
+            <div class="linha-digitavel">${esc(parcela.linhaDigitavel)}</div>
             
             <!-- Informações do Boleto -->
             <div class="info-grid">
               <div class="campo">
                 <div class="campo-label">Cedente</div>
-                <div class="campo-valor">${boletoData.cedente.nome}</div>
+                <div class="campo-valor">${esc(boletoData.cedente.nome)}</div>
               </div>
               <div class="campo">
                 <div class="campo-label">Agência/Código do Cedente</div>
-                <div class="campo-valor">${boletoData.cedente.agencia} / ${boletoData.cedente.conta}</div>
+                <div class="campo-valor">${esc(boletoData.cedente.agencia)} / ${esc(boletoData.cedente.conta)}</div>
               </div>
             </div>
             
@@ -202,7 +206,7 @@ export function BoletoGenerator({
               </div>
               <div class="campo">
                 <div class="campo-label">Número do Documento</div>
-                <div class="campo-valor">${boletoData.numeroDocumento}-${parcela.numero}</div>
+                <div class="campo-valor">${esc(boletoData.numeroDocumento)}-${parcela.numero}</div>
               </div>
             </div>
             
@@ -221,29 +225,29 @@ export function BoletoGenerator({
             <div class="campo">
               <div class="campo-label">Sacado</div>
               <div class="campo-valor">
-                ${boletoData.sacado.nome}<br>
-                CPF/CNPJ: ${boletoData.sacado.cpfCnpj}<br>
-                ${boletoData.sacado.endereco}
+                ${esc(boletoData.sacado.nome)}<br>
+                CPF/CNPJ: ${esc(boletoData.sacado.cpfCnpj)}<br>
+                ${esc(boletoData.sacado.endereco)}
               </div>
             </div>
             
             <!-- Instruções -->
             <div class="instrucoes">
               <div class="campo-label">Instruções</div>
-              <div class="campo-valor">${boletoData.instrucoes}</div>
+              <div class="campo-valor">${esc(boletoData.instrucoes)}</div>
               ${boletoData.parcelas > 1 ? `<br><strong>Parcela ${parcela.numero} de ${boletoData.parcelas}</strong>` : ""}
             </div>
             
             <!-- Código de Barras -->
-            <div class="codigo-barras">${parcela.codigoBarras}</div>
+            <div class="codigo-barras">${esc(parcela.codigoBarras)}</div>
             
             <!-- Recibo do Sacado -->
             <div class="recibo">
               <h3>Recibo do Sacado</h3>
-              <p><strong>Cedente:</strong> ${boletoData.cedente.nome}</p>
+              <p><strong>Cedente:</strong> ${esc(boletoData.cedente.nome)}</p>
               <p><strong>Valor:</strong> ${formatarMoeda(parcela.valor)}</p>
               <p><strong>Vencimento:</strong> ${formatarData(parcela.vencimento)}</p>
-              <p><strong>Documento:</strong> ${boletoData.numeroDocumento}-${parcela.numero}</p>
+              <p><strong>Documento:</strong> ${esc(boletoData.numeroDocumento)}-${parcela.numero}</p>
             </div>
           </div>
           

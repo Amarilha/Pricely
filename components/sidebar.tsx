@@ -11,6 +11,8 @@ import {
   MessageSquare,
   FolderKanban,
   Wallet,
+  PiggyBank,
+  Newspaper,
   Compass,
   BarChart3,
   Settings,
@@ -75,6 +77,11 @@ const menuItems = [
     icon: Wallet,
   },
   {
+    name: "Investimento",
+    href: "/dashboard/investimento",
+    icon: PiggyBank,
+  },
+  {
     name: "Decisões",
     href: "/dashboard/decisoes",
     icon: Compass,
@@ -83,6 +90,11 @@ const menuItems = [
     name: "Relatórios",
     href: "/dashboard/relatorios",
     icon: BarChart3,
+  },
+  {
+    name: "Notícias",
+    href: "/dashboard/noticias",
+    icon: Newspaper,
   },
   
   {

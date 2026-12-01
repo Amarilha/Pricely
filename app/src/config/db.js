@@ -1,7 +1,7 @@
 // Banco local em SQLite (arquivo data/pricely.db), usando o node:sqlite que já vem no Node.
 // Imita a interface do mysql2 (query/execute devolvem [rows]) para as rotas não mudarem.
 import { DatabaseSync } from 'node:sqlite';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, existsSync } from 'node:fs';
 import path from 'node:path';
 
 const SCHEMA = `
@@ -77,9 +77,16 @@ CREATE TABLE IF NOT EXISTS Lancamento (
 
 const arquivo = path.join(process.cwd(), 'data', 'pricely.db');
 mkdirSync(path.dirname(arquivo), { recursive: true });
+// "criado agora" a cada deploy = volume não montado em /app/data (os dados somem no próximo deploy).
+console.log(`[db] banco: ${arquivo} (${existsSync(arquivo) ? 'já existia' : 'criado agora'})`);
 const db = new DatabaseSync(arquivo);
 // Vários processos (workers do build, requisições ao mesmo tempo) abrem o arquivo: espera o lock em vez de falhar.
 db.exec('PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL;');
+// Arquivo corrompido costuma falhar de forma confusa depois; avisa logo na abertura (sem derrubar o app).
+const checagem = db.prepare('PRAGMA quick_check').all().map((r) => Object.values(r)[0]);
+if (checagem.join() !== 'ok') {
+  console.error(`[db] banco corrompido: restaure o backup de /app/data (${arquivo}). quick_check: ${checagem.slice(0, 5).join('; ')}`);
+}
 db.exec(SCHEMA);
 
 // Migrações: colunas novas em tabelas que já existem (CREATE TABLE IF NOT EXISTS não altera tabela antiga).
@@ -108,4 +115,5 @@ async function query(sql, params = []) {
   return [{ affectedRows: Number(r.changes) }];
 }
 
-export default { query, execute: query };
+const pool = { query, execute: query };
+export default pool;

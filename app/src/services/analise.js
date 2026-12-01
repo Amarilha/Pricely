@@ -19,16 +19,20 @@ export const mesDe = (o) => ((vendido(o) && o.data_status) || o.data || o.create
  *   custosFixosMensais: number,
  *   orcamentos: Array<{ total: number, created_at: string, data?: string | null, status?: string, data_status?: string | null,
  *     motivo_recusa?: string | null, data_prevista_pagamento?: string | null, resumo: any }>,
- *   hoje?: Date, maoDeObraPerfil?: number, horasDisponiveisMes?: number
+ *   hoje?: Date, maoDeObraPerfil?: number, horasDisponiveisMes?: number, reservaPct?: number
  * }} p
  *   maoDeObraPerfil: pró-labore + salários com encargos do Perfil Financeiro (vale mais que a estimativa pelos orçamentos)
  *   horasDisponiveisMes: horas faturáveis do mês pelo perfil (senão, a do orçamento mais recente)
+ *   reservaPct: reserva do perfil; a calculadora a soma às taxas, mas ela é sobra guardada, não custo
  */
-export function analisarNegocio({ custosFixosMensais, orcamentos, hoje = new Date(), maoDeObraPerfil = 0, horasDisponiveisMes = 0 }) {
+export function analisarNegocio({ custosFixosMensais, orcamentos, hoje = new Date(), maoDeObraPerfil = 0, horasDisponiveisMes = 0, reservaPct = 0 }) {
   const lista = orcamentos.map((o) => ({ ...o, status: statusDe(o) }));
   const vendas = lista.filter(vendido);
   const comResumo = (xs) => xs.filter((o) => o.resumo && o.total > 0);
-  const contribuicaoDe = (o) => o.total - o.resumo.custoVariavel - o.resumo.impostos - o.resumo.taxas;
+  // Resumo com campo faltando não pode virar NaN na tela.
+  // shortcut: supõe que as taxas do orçamento incluem a reserva do perfil (a calculadora aplica assim); guardar a reserva no resumo se isso mudar.
+  const reservaDe = (o) => Math.min(o.resumo.taxas || 0, o.total * reservaPct / 100);
+  const contribuicaoDe = (o) => o.total - (o.resumo.custoVariavel || 0) - (o.resumo.impostos || 0) - (o.resumo.taxas || 0) + reservaDe(o);
 
   // MC pelas vendas reais; sem nenhuma venda ainda, estima por todos os orçamentos.
   const baseMc = comResumo(vendas).length ? comResumo(vendas) : comResumo(lista);
@@ -86,6 +90,7 @@ export function analisarNegocio({ custosFixosMensais, orcamentos, hoje = new Dat
 
   return {
     mc, // fração (0,35 = 35%) ou null sem dados
+    mcNegativa: mc !== null && mc <= 0, // cada venda dá prejuízo antes de pagar os custos fixos: não há equilíbrio possível
     mcEstimada, // true = ainda sem vendas, MC estimada pelos orçamentos
     maoDeObraMensal,
     custoMensal, // custos fixos + mão de obra do mês

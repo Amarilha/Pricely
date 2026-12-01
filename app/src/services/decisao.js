@@ -7,9 +7,12 @@ import { FATOR_R_MINIMO } from './simples.js';
 const mesLocal = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 const vendido = (o) => o.status === 'aprovado' || o.status === 'pago';
 
-/** Aumentar o preço em X%: quanto das vendas dá para perder e ainda ganhar o mesmo = X ÷ (MC + X). */
-export function simularPreco({ mc, aumentoPct }) {
-  const x = aumentoPct / 100;
+/**
+ * Aumentar o preço em X%: quanto das vendas dá para perder e ainda ganhar o mesmo = X' ÷ (MC + X').
+ * X' = X × (1 − t): imposto e taxas (t, fração da venda) também sobem com o preço e comem parte do aumento.
+ */
+export function simularPreco({ mc, aumentoPct, tributosPct = 0 }) {
+  const x = (aumentoPct / 100) * (1 - tributosPct / 100);
   if (!(mc > 0) || x <= -mc) return null;
   return { quedaMaxima: x / (mc + x) }; // negativa quando é desconto: precisa vender mais
 }
@@ -94,24 +97,26 @@ export function semaforo(valores) {
  * Sazonalidade: vendido mês a mês nos últimos 12 meses, a média, os meses abaixo do equilíbrio
  * e a reserva sazonal = Σ (equilíbrio − vendido) nesses meses (quanto guardar nos meses bons).
  * Meses antes da primeira venda ficam de fora (empresa nova não tem "mês fraco" ainda).
+ * O mês corrente aparece na série, mas fica fora da média e dos fracos: ainda está pela metade.
  */
 export function sazonalidade(orcamentos, { hoje = new Date(), pontoEquilibrio = null } = {}) {
   const serie = serieMensal(orcamentos, { hoje, meses: 12 });
   const inicio = serie.findIndex((m) => m.vendido > 0);
   const meses = inicio < 0 ? [] : serie.slice(inicio);
-  const media = meses.length ? meses.reduce((s, m) => s + m.vendido, 0) / meses.length : 0;
-  const fracos = pontoEquilibrio ? meses.filter((m) => m.vendido < pontoEquilibrio) : [];
+  const fechados = meses.slice(0, -1);
+  const media = fechados.length ? fechados.reduce((s, m) => s + m.vendido, 0) / fechados.length : 0;
+  const fracos = pontoEquilibrio ? fechados.filter((m) => m.vendido < pontoEquilibrio) : [];
   return {
     serie: meses.map(({ mes, vendido }) => ({ mes, vendido })),
     media,
     fracos: fracos.map((m) => m.mes),
     reservaSazonal: fracos.reduce((s, m) => s + (pontoEquilibrio - m.vendido), 0),
-    poucoHistorico: meses.length < 12,
+    poucoHistorico: fechados.length < 12,
   };
 }
 
 /** Diagnóstico do mês fechado: uma frase de resultado, os alertas (indicadores vermelhos) e uma ação. */
-export function diagnostico({ dreMes, pontoEquilibrio, indicadores }) {
+export function diagnostico({ dreMes, pontoEquilibrio, indicadores, totalIndicadores = 6 }) {
   const vermelhos = indicadores.filter((i) => i.cor === 'vermelho');
   const amarelos = indicadores.filter((i) => i.cor === 'amarelo');
   return {
@@ -120,6 +125,10 @@ export function diagnostico({ dreMes, pontoEquilibrio, indicadores }) {
     lucro: dreMes.lucro,
     margemLiquida: dreMes.margemLiquida,
     alertas: vermelhos.map((i) => i.nome),
-    acao: (vermelhos[0] ?? amarelos[0])?.acao ?? 'Tudo no verde: mantenha o ritmo e guarde parte do lucro.',
+    semDados: totalIndicadores - indicadores.length, // indicador sem dado não aparece: não é sinal de saúde
+    acao: (vermelhos[0] ?? amarelos[0])?.acao ??
+      (indicadores.length < totalIndicadores
+        ? 'Os indicadores que dá para medir estão no verde, mas faltam dados para os outros: complete o Perfil Financeiro e marque os orçamentos em Projetos.'
+        : 'Tudo no verde: mantenha o ritmo e guarde parte do lucro.'),
   };
 }

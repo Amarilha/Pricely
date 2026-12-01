@@ -12,7 +12,7 @@ const pct = (v) => Math.max(Number(v) || 0, 0) / 100;
  *   taxasPct: cartão, comissão e outras taxas cobradas sobre o valor da venda
  */
 export function calcularPreco({ custo, margem = 0, impostoPct = 0, taxasPct = 0, desconto = 0, acrescimos = 0 }) {
-  const custoTotal = (custo || 0) + (acrescimos || 0);
+  const custoTotal = (Number(custo) || 0) + (Number(acrescimos) || 0);
   const sobreVenda = pct(impostoPct) + pct(taxasPct);
   // Margem + imposto + taxas não podem passar de 95% do preço (senão o divisor zera ou fica negativo).
   const m = Math.min(pct(margem), Math.max(MARGEM_MAXIMA / 100 - sobreVenda, 0));

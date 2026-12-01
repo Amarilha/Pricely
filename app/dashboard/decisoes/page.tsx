@@ -8,8 +8,9 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { apiFetch } from "@/app/src/services/estadoAuth.js"
-import { analisarNegocio } from "@/app/src/services/analise.js"
-import { dre, inadimplencia } from "@/app/src/services/caixa.js"
+import { analisarNegocio, mesDe } from "@/app/src/services/analise.js"
+import { dre, inadimplencia, saldoAtual } from "@/app/src/services/caixa.js"
+import { encargosDe } from "@/app/src/services/perfil.js"
 import { concentracao, diagnostico, sazonalidade, semaforo, simularContratacao, simularCustoFixo, simularPreco } from "@/app/src/services/decisao.js"
 import { formatarMoeda, useOrcamentos } from "@/hooks/use-orcamentos"
 import { useEmpresas } from "@/hooks/use-empresas"
@@ -60,6 +61,7 @@ export default function DecisoesPage() {
         custosFixosMensais: empresa.custosFixos,
         orcamentos: daEmpresa,
         maoDeObraPerfil: calculo ? calculo.custoMensal - calculo.custoFixo : 0,
+        reservaPct: calculo?.perfil.reservaPct ?? 0,
         horasDisponiveisMes: calculo?.horasFaturaveisMes ?? 0,
       })
     : null
@@ -69,13 +71,19 @@ export default function DecisoesPage() {
   const anterior = new Date(hoje.getFullYear(), hoje.getMonth() - 1, 1)
   const mesFechado = `${anterior.getFullYear()}-${String(anterior.getMonth() + 1).padStart(2, "0")}`
   const pontoEquilibrio = a?.pontoEquilibrio ?? calculo?.pontoEquilibrio ?? null
-  const dreMes = a ? dre({ lancamentos: lancs, orcamentos: daEmpresa, mes: mesFechado, custosMensais: a.custoMensal }) : null
+  const dreMes = a ? dre({ lancamentos: lancs, orcamentos: daEmpresa, mes: mesFechado, custosMensais: a.custoMensal, regime: perfil?.regime }) : null
   const conc = concentracao(daEmpresa)
+  // Ocupação do mês fechado: a do mês corrente fica vermelha todo início de mês.
+  const horasMesFechado = daEmpresa.filter((o) => (o.status === "aprovado" || o.status === "pago") && mesDe(o) === mesFechado)
+    .reduce((s, o) => s + (o.resumo?.horas || 0), 0)
+  const ocupacao = a?.capacidade ? horasMesFechado / a.capacidade.horasDisponiveis : undefined
   const indicadores = a && dreMes
     ? semaforo({
         margemLiquida: dreMes.margemLiquida,
-        mesesReserva: perfil && a.custoMensal > 0 ? perfil.caixa / a.custoMensal : null,
-        ocupacao: a.capacidade?.ocupacao,
+        mesesReserva: perfil && a.custoMensal > 0
+          ? saldoAtual({ caixaInformado: perfil.caixa, desde: empresa?.perfil?.perfil?.caixaEm ?? empresa?.perfil?.atualizadoEm, lancamentos: lancs, orcamentos: daEmpresa }) / a.custoMensal
+          : null,
+        ocupacao,
         conversao: a.funil.conversao,
         concentracao: conc?.fracao,
         inadimplencia: inadimplencia(daEmpresa).taxa,
@@ -85,7 +93,9 @@ export default function DecisoesPage() {
   const saz = sazonalidade(daEmpresa, { pontoEquilibrio })
 
   const contribuicaoHora = a?.horasEquilibrio ? a.custoMensal / a.horasEquilibrio : null
-  const simPreco = a ? simularPreco({ mc: a.mc, aumentoPct: aumento }) : null
+  const simPreco = a
+    ? simularPreco({ mc: a.mc, aumentoPct: aumento, tributosPct: (calculo?.aliquota ?? 0) + (perfil ? perfil.taxasPct + perfil.comissaoPct : 0) })
+    : null
   const simContratar = a
     ? simularContratacao({
         salario,
@@ -93,6 +103,7 @@ export default function DecisoesPage() {
         contribuicaoHora: contribuicaoHora ?? 0,
         folha12: perfil ? (perfil.proLabore + perfil.salarios) * 12 : 0,
         rbt12: perfil?.regime === "ME" ? perfil.rbt12 : 0,
+        encargosPct: encargosDe(perfil?.regime === "ME" ? calculo?.anexo : null),
       })
     : null
   const simCusto = a
@@ -221,8 +232,8 @@ export default function DecisoesPage() {
                           <> Seu Fator R vai para {pct(simContratar.fatorRDepois)}
                             {simContratar.passaParaAnexoIII ? <strong className="text-green-600 dark:text-green-400">: passa do Anexo V para o III e paga menos imposto</strong> : null}.</>
                         )}
-                        {a.capacidade && a.capacidade.ocupacao < 0.6 && (
-                          <span className="text-amber-600 dark:text-amber-400"> Atenção: sua agenda está {pct(a.capacidade.ocupacao)} ocupada; contratar agora aumenta o custo sem ter trabalho para a pessoa.</span>
+                        {ocupacao !== undefined && ocupacao < 0.6 && (
+                          <span className="text-amber-600 dark:text-amber-400"> Atenção: no mês passado sua agenda ficou {pct(ocupacao)} ocupada; contratar agora aumenta o custo sem ter trabalho para a pessoa.</span>
                         )}
                       </p>
                     )}

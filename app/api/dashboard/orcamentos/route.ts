@@ -3,6 +3,7 @@ import { v4 as uuidv4 } from 'uuid';
 import pool from '@/app/src/config/db.js';
 import { getUserId } from '@/app/src/config/firebaseAdmin.js';
 import { STATUS, MOTIVOS_RECUSA } from '@/app/src/services/analise.js';
+import { lerJson, numero, dataValida, LIMITE_TEXTO } from '@/app/src/config/requisicao.js';
 
 // Lista os orçamentos do usuário (alimenta Home, Projetos e Relatórios).
 export async function GET(req: Request) {
@@ -44,26 +45,29 @@ export async function PATCH(req: Request) {
     }
 
     const id = new URL(req.url).searchParams.get('id');
-    const { status, motivo_recusa, data_prevista_pagamento } = await req.json();
+    const { dados, resposta } = await lerJson(req);
+    if (resposta) return resposta;
+    const { status, motivo_recusa, data_prevista_pagamento } = dados;
     if (!STATUS.includes(status)) {
       return NextResponse.json({ error: 'Status inválido' }, { status: 400 });
     }
-    if (status === 'recusado' && motivo_recusa && !(motivo_recusa in MOTIVOS_RECUSA)) {
+    if (status === 'recusado' && motivo_recusa && !(typeof motivo_recusa === 'string' && Object.hasOwn(MOTIVOS_RECUSA, motivo_recusa))) {
       return NextResponse.json({ error: 'Motivo de recusa inválido' }, { status: 400 });
     }
-    if (data_prevista_pagamento && !/^\d{4}-\d{2}-\d{2}$/.test(data_prevista_pagamento)) {
+    if (data_prevista_pagamento && !dataValida(data_prevista_pagamento)) {
       return NextResponse.json({ error: 'Data prevista de pagamento inválida' }, { status: 400 });
     }
 
     const [r] = await pool.query(
       `UPDATE Orcamento
           SET motivo_recusa = ?, data_prevista_pagamento = COALESCE(?, data_prevista_pagamento),
-              -- aprovado → pago: a venda continua no mês da aprovação; só registra quando foi pago
-              data_status = CASE WHEN status = ? OR (? = 'pago' AND status = 'aprovado') THEN data_status ELSE date('now', 'localtime') END,
+              -- aprovado ↔ pago: a venda continua no mês da aprovação (desfazer o "pago" não muda o mês)
+              data_status = CASE WHEN status = ? OR (? = 'pago' AND status = 'aprovado') OR (? = 'aprovado' AND status = 'pago')
+                                 THEN data_status ELSE date('now', 'localtime') END,
               data_pagamento = CASE WHEN ? = 'pago' THEN COALESCE(data_pagamento, date('now', 'localtime')) ELSE NULL END,
               status = ?
         WHERE id_orcamento = ? AND id_user = ?`,
-      [status === 'recusado' ? motivo_recusa || 'outro' : null, data_prevista_pagamento || null, status, status, status, status, id, userId]
+      [status === 'recusado' ? motivo_recusa || 'outro' : null, data_prevista_pagamento || null, status, status, status, status, status, id, userId]
     );
     if (!r.affectedRows) {
       return NextResponse.json({ error: 'Orçamento não encontrado' }, { status: 404 });
@@ -102,12 +106,17 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Não autorizado' }, { status: 401 });
     }
 
-    const body = await req.json();
-    const { empresa, cliente, numeroOrdem, totalFinal } = body;
+    const { dados: body, resposta } = await lerJson(req);
+    if (resposta) return resposta;
+    const { empresa, cliente, numeroOrdem } = body;
+    const totalFinal = numero(body.totalFinal);
 
     // Validação básica
-    if (!empresa || !cliente || !numeroOrdem || !totalFinal) {
+    if (!empresa || !cliente || !numeroOrdem || !Number.isFinite(totalFinal) || totalFinal <= 0) {
       return NextResponse.json({ error: 'Campos obrigatórios faltando' }, { status: 400 });
+    }
+    if (String(numeroOrdem).length > LIMITE_TEXTO) {
+      return NextResponse.json({ error: 'Número do orçamento longo demais' }, { status: 400 });
     }
 
     // Empresa e cliente precisam ser do próprio usuário.

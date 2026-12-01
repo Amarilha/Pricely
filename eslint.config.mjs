@@ -11,6 +11,10 @@ const compat = new FlatCompat({
 
 const eslintConfig = [
   ...compat.extends("next/core-web-vitals", "next/typescript"),
+  {
+    // `any` aparece de propósito nas respostas da API e no SQLite: aviso, não erro que quebra o build.
+    rules: { "@typescript-eslint/no-explicit-any": "warn" },
+  },
 ];
 
 export default eslintConfig;

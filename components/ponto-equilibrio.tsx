@@ -30,6 +30,14 @@ export function PontoEquilibrio({ empresa, analise: a }: { empresa: EmpresaResum
             Cadastre os custos fixos em <Link href="/dashboard/empresas" className="underline">Empresas</Link> ou preencha o{" "}
             <Link href="/dashboard/perfil" className="underline">Perfil Financeiro</Link> para calcular o ponto de equilíbrio.
           </p>
+        ) : a.mcNegativa ? (
+          <div className={`${aviso} bg-red-500/10 text-red-600 dark:text-red-400`} role="alert">
+            <AlertTriangle className="h-4 w-4 shrink-0" />
+            <span>
+              Cada venda está custando mais do que rende: material, impostos e taxas passam do preço. Vender mais aumenta o prejuízo.
+              Suba o preço na <Link href="/dashboard/calculadora" className="underline">Calculadora</Link> antes de buscar mais clientes.
+            </span>
+          </div>
         ) : a.pontoEquilibrio === null && perfil ? (
           <p>
             Pelo seu Perfil Financeiro, você precisa vender cerca de <strong>{formatarMoeda(perfil.pontoEquilibrio)} por mês</strong> para
@@ -98,7 +106,7 @@ export function PontoEquilibrio({ empresa, analise: a }: { empresa: EmpresaResum
           <p className={`${aviso} bg-primary/10`}>
             <span>
               <strong>Dica de imposto:</strong> com {formatarMoeda(fatorR.faltaPorMes)}/mês a mais de folha você sairia do Anexo V para o III,
-              cerca de {formatarMoeda(fatorR.economiaAno)} a menos de imposto por ano. Veja no{" "}
+              cerca de {formatarMoeda(fatorR.economiaLiquidaAno)} a menos por ano, já descontado o INSS do pró-labore extra. Veja no{" "}
               <Link href="/dashboard/perfil" className="font-medium text-primary underline">Perfil Financeiro</Link>.
             </span>
           </p>

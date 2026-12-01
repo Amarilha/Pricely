@@ -1,7 +1,6 @@
 "use client";
 
 import dynamic from 'next/dynamic';
-import { useState } from 'react';
 
 // Use o iframe viewer como fallback ou opção principal
 const PDFIframeViewer = dynamic(() => import('@/components/PDFIframeViewer'), {
@@ -9,14 +8,7 @@ const PDFIframeViewer = dynamic(() => import('@/components/PDFIframeViewer'), {
   loading: () => <div className="text-foreground p-8 text-center">Carregando visualizador de PDF...</div>
 });
 
-// Opcional: ainda tentar carregar o react-pdf para browsers que suportam
-const PDFViewer = dynamic(() => import('@/components/PDFViewer'), {
-  ssr: false,
-  loading: () => <div className="text-foreground p-8 text-center">Carregando visualizador avançado...</div>
-});
-
 const TermosDeUsoPage = () => {
-  const [useAdvancedViewer, setUseAdvancedViewer] = useState(false);
   const pdfFile = "/doc/Politica-de-Uso-de-Dados.pdf";
 
   return (
@@ -31,15 +23,11 @@ const TermosDeUsoPage = () => {
 
         {/* Visualizador de PDF */}
         <div className="rounded-lg overflow-hidden">
-          {useAdvancedViewer ? (
-            <PDFViewer file={pdfFile} />
-          ) : (
-            <PDFIframeViewer 
+          <PDFIframeViewer 
               file={pdfFile} 
               title="Termos de Uso" 
               className="h-[600px]" 
             />
-          )}
         </div>
         
         {/* Fallback link */}

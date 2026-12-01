@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import pool from '@/app/src/config/db.js';
 import { getUserId } from '@/app/src/config/firebaseAdmin.js';
+import { lerJson, numero, LIMITE_TEXTO } from '@/app/src/config/requisicao.js';
 
 export async function PUT(request, { params }) {
   try {
@@ -12,13 +13,19 @@ export async function PUT(request, { params }) {
       return NextResponse.json({ error: 'Não autorizado' }, { status: 401 });
     }
 
-    const { descricao, valor } = await request.json();
+    const { dados, resposta } = await lerJson(request);
+    if (resposta) return resposta;
+    const { descricao } = dados;
+    const valor = numero(dados.valor);
 
-    if (!descricao || !valor) {
+    if (typeof descricao !== 'string' || !descricao.trim() || !Number.isFinite(valor) || valor <= 0) {
       return NextResponse.json(
-        { error: 'Descrição e valor são obrigatórios' },
+        { error: 'Descrição e valor (maior que zero) são obrigatórios' },
         { status: 400 }
       );
+    }
+    if (descricao.length > LIMITE_TEXTO) {
+      return NextResponse.json({ error: `Descrição com no máximo ${LIMITE_TEXTO} caracteres` }, { status: 400 });
     }
 
     const [custo] = await pool.execute(

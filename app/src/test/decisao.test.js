@@ -57,8 +57,16 @@ test('sazonalidade: reserva = soma do que faltou nos meses abaixo do equilíbrio
   assert.deepEqual(r.serie.map((m) => m.mes), ['2026-08', '2026-09', '2026-10', '2026-11']);
   assert.deepEqual(r.fracos, ['2026-08', '2026-10']);
   perto(r.reservaSazonal, 500 + 1000);
-  perto(r.media, 800);
+  perto(r.media, 2000 / 3); // novembro (mês corrente) fica fora da média
   assert.equal(r.poucoHistorico, true);
+});
+
+test('sazonalidade: o mês corrente, ainda no começo, não conta como mês fraco', () => {
+  const venda = (mes, total) => ({ total, status: 'pago', data_status: `${mes}-05` });
+  const r = sazonalidade([venda('2026-10', 1500)], { hoje, pontoEquilibrio: 1000 });
+  assert.deepEqual(r.serie.map((m) => m.mes), ['2026-10', '2026-11']);
+  assert.deepEqual(r.fracos, []);
+  perto(r.media, 1500);
 });
 
 test('diagnóstico: alertas vermelhos e a ação do primeiro', () => {
@@ -67,4 +75,14 @@ test('diagnóstico: alertas vermelhos e a ação do primeiro', () => {
   perto(d.pctEquilibrio, 0.5);
   assert.deepEqual(d.alertas, ['Margem líquida']);
   assert.match(d.acao, /Reveja o preço/);
+});
+
+test('aumento de preço: imposto e taxas comem parte do aumento (MC 40%, tributos 10%, +10% → 18,4%)', () => {
+  perto(simularPreco({ mc: 0.4, aumentoPct: 10, tributosPct: 10 }).quedaMaxima, 0.09 / 0.49);
+});
+
+test('diagnóstico sem todos os indicadores não diz "tudo no verde"', () => {
+  const d = diagnostico({ dreMes: { receita: 5000, lucro: 1000, margemLiquida: 0.2 }, pontoEquilibrio: 4000, indicadores: semaforo({ margemLiquida: 0.2 }) });
+  assert.equal(d.semDados, 5);
+  assert.ok(!d.acao.startsWith('Tudo no verde'));
 });

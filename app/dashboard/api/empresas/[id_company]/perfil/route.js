@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import pool from '@/app/src/config/db.js';
 import { getUserId } from '@/app/src/config/firebaseAdmin.js';
+import { lerJson } from '@/app/src/config/requisicao.js';
 import { normalizarPerfil, calcularPerfil, validarPerfil } from '@/app/src/services/perfil.js';
 
 // Perfil financeiro da empresa: GET devolve perfil + contas + avisos; PUT grava (sempre normalizado).
@@ -55,7 +56,13 @@ export async function PUT(request, { params }) {
       return NextResponse.json({ error: 'Empresa não encontrada' }, { status: 404 });
     }
 
-    const perfil = normalizarPerfil(await request.json());
+    const { dados, resposta: recusa } = await lerJson(request);
+    if (recusa) return recusa;
+    const perfil = normalizarPerfil(dados);
+    // A data do caixa só muda quando o valor muda: salvar o perfil por outro motivo não pode "rejuvenescer" um saldo antigo.
+    const [anterior] = await pool.query('SELECT dados FROM PerfilFinanceiro WHERE id_company = ?', [id_company]);
+    const antes = anterior.length ? normalizarPerfil(JSON.parse(anterior[0].dados)) : null;
+    perfil.caixaEm = antes && antes.caixa === perfil.caixa && antes.caixaEm ? antes.caixaEm : new Date().toLocaleDateString('sv-SE');
     await pool.query(
       `INSERT INTO PerfilFinanceiro (id_company, id_user, dados) VALUES (?, ?, ?)
        ON CONFLICT(id_company) DO UPDATE SET dados = excluded.dados, updated_at = CURRENT_TIMESTAMP`,

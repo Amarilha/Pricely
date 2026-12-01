@@ -40,11 +40,7 @@ import { TIPOS_SERVICO } from "@/app/src/services/perfil"
 import { DateRangeSelector } from "@/components/calculadora-01/calendario"
 import OrcamentoDetalhado from "@/components/calculadora/OrcamentoDetalhado"
 import { Checkbox } from "@/components/ui/checkbox";
-import jsPDF from "jspdf";
-import html2canvas from "html2canvas";
-import PrintableQuote from "@/components/calculadora/PrintableQuote";
 import { MaoDeObra } from "@/components/mao-de-obra";
-import { useRef } from "react";
 import { diasUteisMediosPorMes } from "@/lib/utils";
 //import { DateRangeSelector} from "@/components/calculadora-01/DateRangeSelector";
 
@@ -299,7 +295,6 @@ import { DateRangeProvider, useDateRange } from "@/components/calculadora-01/dat
 
 function ServiceQuoteGeneratorContent() {
   const { dateRange } = useDateRange();
-  const printableRef = useRef<HTMLDivElement>(null);
 
   const [empresasCadastradas, setEmpresasCadastradas] = useState<Company[]>([])
   const [clientesCadastrados, setClientesCadastrados] = useState<Client[]>([])
@@ -388,7 +383,7 @@ function ServiceQuoteGeneratorContent() {
       observacoes: '',
     },
     numeroOrdem: '', // gerado no navegador (useEffect abaixo): Date.now() aqui dava erro de hidratação
-    data: new Date().toISOString().split('T')[0],
+    data: new Date().toLocaleDateString('sv-SE'), // AAAA-MM-DD no fuso local (toISOString é UTC: à noite virava o dia seguinte)
     dataEntrega: '',
     descricaoServico: '',
     enderecoCobranca: '',
@@ -742,7 +737,7 @@ function ServiceQuoteGeneratorContent() {
               pctFaturavel: p.pctFaturavel,
               margemLucro: p.margemPct,
             }))
-            setFixedCostsHoursPerDay(p.horasDia)
+            setFixedCostsHoursPerDay(p.horasDia * (p.pessoas ?? 1)) // horas da equipe, não de uma pessoa
             toast.success("Dados do Perfil Financeiro aplicados.")
           })
           .catch(() => {})
@@ -1147,55 +1142,19 @@ function ServiceQuoteGeneratorContent() {
     }
   }, [])
 
-  const formatarData = useCallback((data: string) => {
-    if (!data) return ""
-    try {
-      return new Date(data).toLocaleDateString("pt-BR")
-    } catch (error) {
-      return data
-    }
-  }, [])
+  // Direto na string: new Date('AAAA-MM-DD') é meia-noite UTC e no Brasil mostrava o dia anterior.
+  const formatarData = useCallback((data: string) => (data ? data.slice(0, 10).split("-").reverse().join("/") : ""), [])
 
   const gerarPDF = useCallback(async () => {
-    const element = printableRef.current;
-    if (!element) {
-      alert("Erro: Elemento para impressão não encontrado.");
-      return;
+    try {
+      // Carrega o gerador só no clique: o jsPDF não pesa na abertura da calculadora.
+      const { gerarOrcamentoPdf } = await import("@/utils/orcamento-pdf")
+      gerarOrcamentoPdf(dados, calcularTotalFinal).save(`orcamento-${dados.numeroOrdem || 'sem-numero'}.pdf`)
+    } catch (e) {
+      console.error('Erro ao gerar PDF:', e)
+      toast.error('Não foi possível gerar o PDF.')
     }
-
-    const canvas = await html2canvas(element, {
-      scale: 2, // Alta resolução
-      useCORS: true,
-      logging: true,
-      width: element.offsetWidth,
-      height: element.offsetHeight,
-      windowWidth: element.scrollWidth,
-      windowHeight: element.scrollHeight,
-    });
-
-    const imgData = canvas.toDataURL('image/png');
-    const pdf = new jsPDF('p', 'mm', 'a4');
-    const pdfWidth = pdf.internal.pageSize.getWidth();
-    const pdfHeight = pdf.internal.pageSize.getHeight();
-    
-    const canvasWidth = canvas.width;
-    const canvasHeight = canvas.height;
-    const ratio = canvasWidth / canvasHeight;
-    
-    let newWidth = pdfWidth;
-    let newHeight = newWidth / ratio;
-
-    if (newHeight > pdfHeight) {
-        newHeight = pdfHeight;
-        newWidth = newHeight * ratio;
-    }
-
-    const x = (pdfWidth - newWidth) / 2;
-    const y = (pdfHeight - newHeight) / 2;
-
-    pdf.addImage(imgData, 'PNG', x, y, newWidth, newHeight);
-    pdf.save(`orcamento-${dados.numeroOrdem || 'sem-numero'}.pdf`);
-  }, [dados]);
+  }, [dados, calcularTotalFinal]);
 
   useEffect(() => {
     setDados((prev) => (prev.numeroOrdem ? prev : { ...prev, numeroOrdem: novoNumeroOrdem() }));
@@ -1314,7 +1273,7 @@ function ServiceQuoteGeneratorContent() {
                               </Button>
                             </DialogTrigger>
                             {/* cadastro do empresa */}
-                            <DialogContent className="max-w-2xl">
+                            <DialogContent className="max-w-2xl" aria-describedby={undefined}>
                               <DialogHeader>
                                 <DialogTitle>Adicionar Nova Empresa</DialogTitle>
                               </DialogHeader>
@@ -1613,7 +1572,7 @@ function ServiceQuoteGeneratorContent() {
                               </Button>
                             </DialogTrigger>
                             {/* cadastro do cliente */}
-                            <DialogContent className="max-w-2xl">
+                            <DialogContent className="max-w-2xl" aria-describedby={undefined}>
                               <DialogHeader>
                                 <DialogTitle>Adicionar Novo Cliente</DialogTitle>
                               </DialogHeader>
@@ -2113,7 +2072,7 @@ function ServiceQuoteGeneratorContent() {
                             </div>
                           </div>
                           <div className="space-y-2 mt-4">
-                            <Label htmlFor="fixed-costs-hours-per-day">Horas Trabalhadas por Dia</Label>
+                            <Label htmlFor="fixed-costs-hours-per-day">Horas Trabalhadas por Dia (somando a equipe)</Label>
                             <Input
                               id="fixed-costs-hours-per-day"
                               type="number"
@@ -2393,7 +2352,7 @@ function ServiceQuoteGeneratorContent() {
                                 <Package className="h-12 w-12 mx-auto mb-4 opacity-50" />
                                 <p>Nenhum custo variável adicionado ainda</p>
                                 <p className="text-sm">
-                                  Clique em "Adicionar Custo" para incluir materiais, transporte, ferramentas, etc.
+                                  Clique em &ldquo;Adicionar Custo&rdquo; para incluir materiais, transporte, ferramentas, etc.
                                 </p>
                               </div>
                             )}
@@ -2692,13 +2651,6 @@ function ServiceQuoteGeneratorContent() {
 
         </div>
       </div>
-      <PrintableQuote
-          ref={printableRef}
-          dados={dados}
-          totalFinal={calcularTotalFinal}
-          formatarMoeda={formatarMoeda}
-          formatarData={formatarData}
-      />
     </div>
 
   )

@@ -483,8 +483,8 @@ const handleSaveCost = async (newCost: Omit<CustoFixo, 'id_custo_fixo'> & { id: 
   };
 
   const handleValorChange = (e: React.ChangeEvent<HTMLInputElement>, costId: number) => {
-    let inputVal = e.target.value;
-    let numericVal = inputVal.replace(/\D/g, '');
+    const inputVal = e.target.value;
+    const numericVal = inputVal.replace(/\D/g, '');
     
     let valor = 0;
     if (numericVal) {
@@ -879,7 +879,7 @@ const handleSaveCost = async (newCost: Omit<CustoFixo, 'id_custo_fixo'> & { id: 
 
       {/* Fixed Cost Management Dialog */}
       <Dialog open={isCostDialogOpen} onOpenChange={setIsCostDialogOpen}>
-        <DialogContent className="sm:max-w-[650px] max-h-[80vh] overflow-y-auto">
+        <DialogContent className="sm:max-w-[650px] max-h-[80vh] overflow-y-auto" aria-describedby={undefined}>
           <DialogHeader>
             <DialogTitle className="flex items-center justify-between">
               <div className="flex items-center">

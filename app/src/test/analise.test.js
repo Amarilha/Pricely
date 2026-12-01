@@ -23,6 +23,14 @@ test('ponto de equilíbrio = custos do mês ÷ margem de contribuição', () => 
   perto(r.vendidoMes, 0, 'orçado não é vendido');
 });
 
+test('a reserva do perfil (somada às taxas pela calculadora) não reduz a margem de contribuição', () => {
+  // taxas 200 = 10% de taxas/calote + 10% de reserva; a reserva volta para a MC
+  const orcamentos = [{ total: 1000, created_at: '2026-11-10 10:00:00', resumo: resumo({ custoVariavel: 300, taxas: 200 }) }];
+  perto(analisarNegocio({ custosFixosMensais: 1000, hoje, orcamentos }).mc, 0.5);
+  perto(analisarNegocio({ custosFixosMensais: 1000, hoje, orcamentos, reservaPct: 10 }).mc, 0.6);
+  perto(analisarNegocio({ custosFixosMensais: 1000, hoje, orcamentos, reservaPct: 50 }).mc, 0.7); // nunca devolve mais que as taxas
+});
+
 test('salário da mão de obra entra no custo do mês (estimado pelos orçamentos ou vindo do perfil)', () => {
   const orcamentos = [
     { total: 1000, created_at: '2026-11-10 10:00:00', resumo: resumo({ custoVariavel: 600, maoDeObraHora: 40, horasMes: 125 }) },
@@ -134,4 +142,18 @@ test('série mensal: orçado pela data do orçamento, vendido pela data da aprov
   perto(s[0].vendido, 0);
   perto(s[1].orcado, 500);
   perto(s[1].vendido, 1000);
+});
+
+test('margem de contribuição negativa é sinalizada (cada venda dá prejuízo)', () => {
+  const a = analisarNegocio({
+    custosFixosMensais: 1000,
+    orcamentos: [{ total: 100, status: 'aprovado', data_status: '2026-11-05', created_at: '2026-11-01', resumo: { custoVariavel: 150, impostos: 0, taxas: 0, lucro: -50, horas: 0 } }],
+  });
+  assert.equal(a.mcNegativa, true);
+  assert.equal(a.pontoEquilibrio, null);
+});
+
+test('resumo com campo faltando não vira NaN', () => {
+  const a = analisarNegocio({ custosFixosMensais: 1000, orcamentos: [{ total: 1000, status: 'pago', data_status: '2026-11-05', created_at: '2026-11-01', resumo: { lucro: 100 } }] });
+  assert.ok(Number.isFinite(a.mc));
 });

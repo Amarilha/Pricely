@@ -8,7 +8,7 @@ import { Checkbox } from './ui/checkbox';
 import * as Tooltip from '@radix-ui/react-tooltip';
 import { Info } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogTrigger } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { CalendarIcon } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 
@@ -213,7 +213,7 @@ export const DateRangeSelector = ({
           </Button>
         </DialogTrigger>
         
-        <DialogContent className="max-w-[800px] p-6">
+        <DialogContent className="max-w-[800px] p-6" aria-describedby={undefined}>
           <div className="flex flex-col gap-6">
             <div className="flex justify-between items-center">
               <button 
@@ -222,9 +222,9 @@ export const DateRangeSelector = ({
               >
                 &lt;
               </button>
-              <h3 className="text-lg font-semibold text-purple-600">
+              <DialogTitle className="text-lg font-semibold text-purple-600">
                 Selecione o período do projeto
-              </h3>
+              </DialogTitle>
               <button 
                 onClick={() => changeMonth(1)}
                 className="p-2 rounded-full hover:bg-gray-100"

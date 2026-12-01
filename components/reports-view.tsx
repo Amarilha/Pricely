@@ -1,5 +1,6 @@
 "use client"
 
+import { useState } from "react"
 import { Card, CardContent } from "@/components/ui/card"
 import { PieChart, Pie, Cell, ResponsiveContainer, Legend, Tooltip } from "recharts"
 import { formatarMoeda, useOrcamentos, type Orcamento } from "@/hooks/use-orcamentos"
@@ -51,13 +52,35 @@ function Pizza({ titulo, dados, unidade = "R$" }: { titulo: string; dados: { nam
 }
 
 export function ReportsView() {
-  const { orcamentos, carregando, erro } = useOrcamentos()
+  const { orcamentos: todos, carregando, erro } = useOrcamentos()
+  // Um relatório por empresa: somar empresas diferentes mistura clientes e margens que não se comparam.
+  const empresas = [...new Map(todos.map((o) => [o.id_company, o.empresa])).entries()]
+    .sort(([a], [b]) => todos.filter((o) => o.id_company === b).length - todos.filter((o) => o.id_company === a).length)
+  const [escolhida, setEscolhida] = useState("")
+  const idEmpresa = empresas.some(([id]) => id === escolhida) ? escolhida : empresas[0]?.[0]
+  const orcamentos = todos.filter((o) => o.id_company === idEmpresa)
   const vendas = orcamentos.filter((o) => o.status === "aprovado" || o.status === "pago")
   const recusados = orcamentos.filter((o) => o.status === "recusado")
 
   return (
     <Card>
       <CardContent className="p-6">
+        {empresas.length > 1 && (
+          <div className="mb-6 flex flex-wrap gap-2" role="tablist" aria-label="Empresa">
+            {empresas.map(([id, nome]) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={id === idEmpresa}
+                onClick={() => setEscolhida(id)}
+                className={`rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${id === idEmpresa ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:text-foreground"}`}
+              >
+                {nome}
+              </button>
+            ))}
+          </div>
+        )}
         {erro && <p className="mb-4 text-red-500">{erro}</p>}
         {carregando ? (
           <p className="text-muted-foreground">Carregando...</p>

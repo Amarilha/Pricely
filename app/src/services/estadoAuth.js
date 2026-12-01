@@ -1,9 +1,22 @@
 // estadoAuth.js
 
-import { onAuthStateChanged, getAuth } from "firebase/auth";
-import { collection, query, where, getDoc, doc, getFirestore } from "firebase/firestore";
-import { auth, db } from "@/app/src/config/firebaseConfig.js"
+import { onAuthStateChanged, onIdTokenChanged } from "firebase/auth";
+import { auth } from "@/app/src/config/firebaseConfig.js"
 import { MODO_LOCAL, USUARIO_LOCAL } from "@/app/src/config/modoLocal.js"
+
+// O middleware lê o ID token do cookie "session", e o token vence em 1h: sem regravar, o dashboard
+// cai em /login no meio do uso e o fetch das APIs recebe HTML. Mesmo formato do cookie gravado no login.
+function gravarSessao(token) {
+    document.cookie = `session=${token}; path=/; max-age=3600; secure; samesite=strict`;
+}
+
+// Toda página do dashboard importa este módulo (apiFetch), então o listener vive enquanto o dashboard está aberto.
+// Com ele o Firebase renova o token antes de vencer e o cookie acompanha.
+if (typeof window !== 'undefined' && !MODO_LOCAL) {
+    onIdTokenChanged(auth, async (user) => {
+        if (user) gravarSessao(await user.getIdToken());
+    });
+}
 
 export function stateAuth() {
     if (MODO_LOCAL) return Promise.resolve(USUARIO_LOCAL);
@@ -20,89 +33,10 @@ export async function apiFetch(url, init = {}) {
     await stateAuth(); // espera o Firebase restaurar a sessão
     const token = await auth.currentUser?.getIdToken();
     const headers = new Headers(init.headers);
-    if (token) headers.set('Authorization', `Bearer ${token}`);
+    if (token) {
+        headers.set('Authorization', `Bearer ${token}`);
+        // Depois de o PC dormir mais de 1h o cookie já expirou; getIdToken renova, e o cookie vai junto antes do fetch.
+        if (!MODO_LOCAL) gravarSessao(token);
+    }
     return fetch(url, { ...init, headers });
-}
-
-export async function getUser(token) {
-    if (!token) {
-        return null;
-    }
-
-    try {
-        const usersRef = collection(db, "users");
-        const q = query(usersRef, where("users", "==", token));
-        const querySnapshot = await getDocs(q);
-        
-        if (!querySnapshot.empty) {
-            const userData = querySnapshot.docs[0].data();
-            return userData;
-        } else {
-            return null;
-        }
-    } catch (error) {
-        console.error('Error getting user:', error);
-        throw error;
-    }
-}
-
-export async function stateSignOut() {
-    signOut(auth)
-    .then(() => {
-      // Logout bem-sucedido
-      localStorage.clear();
-      window.location.href = '../Home/index.html';
-    })
-    .catch((error) => {
-      // Erro ao deslogar
-      console.error("Erro ao deslogar:", error);
-    });
-
-};
-
-// Make stateSignOut available globally
-//window.stateSignOut = stateSignOut;
-
-export function perfil(uid) {
-    if (!uid) {
-        return;
-    }
-
-    try {
-        const userDocRef = doc(db, "users", uid);
-
-        getDoc(userDocRef).then((docSnap) => {
-            if (docSnap.exists()) {
-          const photoURL = docSnap.data().photoURL;
-          //console.log("photoURL:", photoURL);
-
-                const perfilHTML = `
-                        <div class="relative w-12 h-12 rounded-full overflow-hidden border-2 border-white/10">
-                            <img id="profile-image" src="${photoURL}" alt="Perfil" class="w-full h-full object-cover">
-                        </div>
-                        <button id="logoutbtn" onclick="stateSignOut()" class="text-red-400 hover:text-red-300">
-                            <i class="fas fa-sign-out-alt"></i>
-                  </button>`;
-
-                document.getElementById("profile-section").innerHTML = perfilHTML;
-
-            } else {
-          return null;
-        }
-      });
-    } catch (error) {
-        console.error("Erro ao buscar dados do usuário:", error);
-        // Use default profile information
-        const perfilHTML = `
-            <div class="flex items-center gap-2">
-                <div class="relative w-12 h-12 rounded-full overflow-hidden border-2 border-white/10">
-                    <img id="profile-image" src="../../assets/images/sharedIA.png" alt="Perfil" class="w-full h-full object-cover">
-                </div>
-                <button id="logoutbtn" onclick="stateSignOut()" class="text-red-400 hover:text-red-300">
-                    <i class="fas fa-sign-out-alt"></i>
-                </button>
-            </div>`;
-
-        document.getElementById("profile-section").innerHTML = perfilHTML;
-    }
 }

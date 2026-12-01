@@ -27,7 +27,7 @@ const PERGUNTAS: { titulo: string; ajuda: string; campos: (keyof Perfil)[] }[] =
   { titulo: "Quanto custa manter a empresa por mês?", ajuda: "Aluguel, internet, sistemas, contador, DAS (se MEI)... Sem os salários.", campos: ["custoFixoMensal"] },
   { titulo: "Quanto você precisa tirar por mês para você?", ajuda: "Seu pró-labore ou retirada, bruto. Sem isso o preço não paga o seu trabalho.", campos: ["proLabore"] },
   { titulo: "Tem funcionários? Quanto paga de salários por mês?", ajuda: "Total dos salários brutos (0 se não tiver). Os encargos (~29%) a gente soma.", campos: ["salarios"] },
-  { titulo: "Quanto você trabalha?", ajuda: "Sua rotina normal, não a de pico.", campos: ["diasSemana", "horasDia"] },
+  { titulo: "Quanto vocês trabalham?", ajuda: "A rotina normal, não a de pico. Pessoas: só quem faz o serviço cobrado (você, sócios e funcionários).", campos: ["diasSemana", "horasDia", "pessoas"] },
   { titulo: "Quanto você cobra hoje por hora?", ajuda: "Se cobra por serviço, divida o preço de um serviço típico pelas horas que ele leva.", campos: ["precoHoraAtual"] },
 ]
 
@@ -39,6 +39,8 @@ const AJUSTE_FINO: { campo: keyof Perfil; rotulo: string; ajuda: string; sufixo:
   { campo: "inadimplenciaPct", rotulo: "Calote", ajuda: "De cada R$ 100 vendidos, quanto você não recebe. Padrão: 2%.", sufixo: "%" },
   { campo: "reservaPct", rotulo: "Reserva para imprevistos", ajuda: "Colchão no preço para retrabalho e mês ruim. Padrão: 5%.", sufixo: "%" },
   { campo: "caixa", rotulo: "Dinheiro em caixa hoje", ajuda: "Conta PJ + aplicação de giro.", sufixo: "R$" },
+  { campo: "dividas", rotulo: "Dívidas da empresa", ajuda: "Quanto falta pagar de cartão, cheque especial e empréstimos. 0 se não tiver.", sufixo: "R$" },
+  { campo: "jurosDividaMes", rotulo: "Juros das dívidas", ajuda: "Média ao mês. Cartão e cheque especial: 8% a 15%; empréstimo: 1,5% a 4%.", sufixo: "% ao mês" },
 ]
 
 function CampoNumero({ id, valor, onChange, prefixo, sufixo }: { id: string; valor: number; onChange: (v: number) => void; prefixo?: string; sufixo?: string }) {
@@ -228,7 +230,7 @@ export default function PerfilPage() {
             {pergunta.campos[0] === "salarios" && <CampoNumero id="salarios" prefixo="R$" sufixo="por mês" valor={perfil.salarios} onChange={(v) => set("salarios", v)} />}
 
             {pergunta.campos[0] === "diasSemana" && (
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-4 sm:grid-cols-3">
                 <div className="space-y-2">
                   <Label htmlFor="dias">Dias por semana</Label>
                   <CampoNumero id="dias" valor={perfil.diasSemana} onChange={(v) => set("diasSemana", v)} />
@@ -236,6 +238,10 @@ export default function PerfilPage() {
                 <div className="space-y-2">
                   <Label htmlFor="horas">Horas por dia</Label>
                   <CampoNumero id="horas" valor={perfil.horasDia} onChange={(v) => set("horasDia", v)} />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="pessoas">Pessoas</Label>
+                  <CampoNumero id="pessoas" valor={perfil.pessoas} onChange={(v) => set("pessoas", v)} />
                 </div>
               </div>
             )}
@@ -318,7 +324,7 @@ function ResultadoPerfil({ resultado, perfil, set, salvar, salvando, refazer }: 
               <p>
                 <strong>Fator R:</strong> sua folha é {pct(c.fatorR.atual * 100)} do faturamento, então você paga pelo Anexo V.
                 Com {formatarMoeda(c.fatorR.faltaPorMes)}/mês a mais de pró-labore ou salários, chegaria a 28% e pagaria pelo Anexo III:
-                cerca de <strong>{formatarMoeda(c.fatorR.economiaAno)} a menos de imposto por ano</strong>. O pró-labore extra paga INSS (11%) e pode ter IR; confirme com o contador.
+                cerca de <strong>{formatarMoeda(c.fatorR.economiaAno)} a menos de imposto por ano</strong>. Se o aumento vier do seu pró-labore, você paga 11% de INSS sobre ele: a economia líquida fica em torno de <strong>{formatarMoeda(c.fatorR.economiaLiquidaAno)}</strong>, antes do IR. Confirme com o contador.
               </p>
             )}
             {c.limiteMei && (
@@ -346,7 +352,7 @@ function ResultadoPerfil({ resultado, perfil, set, salvar, salvando, refazer }: 
                 <CampoNumero
                   id={f.campo}
                   prefixo={f.sufixo === "R$" ? "R$" : undefined}
-                  sufixo={f.sufixo === "%" ? "%" : undefined}
+                  sufixo={f.sufixo === "R$" ? undefined : f.sufixo}
                   valor={perfil[f.campo] as number}
                   onChange={(v) => set(f.campo, v)}
                 />

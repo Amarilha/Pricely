@@ -21,7 +21,7 @@ export const FATOR_R_MINIMO = 0.28;
  *   rbt12: faturamento dos últimos 12 meses; folha12: folha + pró-labore dos últimos 12 meses
  * @returns {{ aliquota: number, anexoAplicado: string, fatorR: number | null, faixa: number }} aliquota em %
  */
-export function aliquotaSimples({ anexo = 'III', rbt12 = 0, folha12 = 0 }) {
+export function aliquotaSimples({ anexo = 'III', rbt12 = 0, folha12 = 0 } = {}) {
   const fatorR = rbt12 > 0 ? folha12 / rbt12 : null;
   // Atividade sujeita ao Fator R: folha ≥ 28% do faturamento → Anexo III; abaixo (ou sem folha informada) → Anexo V.
   const anexoAplicado = anexo === 'R' ? (fatorR !== null && fatorR >= FATOR_R_MINIMO ? 'III' : 'V') : anexo;
