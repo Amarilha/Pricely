@@ -1,6 +1,9 @@
 "use client";
 
 import dynamic from 'next/dynamic';
+import { TemaClaro } from '@/components/site/tema-claro';
+import { SiteHeader } from '@/components/site/site-header';
+import { SiteFooter } from '@/components/site/site-footer';
 
 // Use o iframe viewer como fallback ou opção principal
 const PDFIframeViewer = dynamic(() => import('@/components/PDFIframeViewer'), {
@@ -8,17 +11,19 @@ const PDFIframeViewer = dynamic(() => import('@/components/PDFIframeViewer'), {
   loading: () => <div className="text-foreground p-8 text-center">Carregando visualizador de PDF...</div>
 });
 
-const TermosDeUsoPage = () => {
+const PoliticaDePrivacidadePage = () => {
   const pdfFile = "/doc/Politica-de-Uso-de-Dados.pdf";
 
   return (
-    <div className="min-h-screen py-8 px-4">
+    <TemaClaro>
+      <SiteHeader />
+      <main className="flex-1 px-4 py-12">
       <div className="max-w-4xl mx-auto">
-        <h1 className="text-3xl font-bold text-center mb-8 text-foreground animate-fadeInDown">
+        <h1 className="text-4xl font-semibold tracking-tight text-center mb-8 text-foreground animate-fadeInDown">
         Política de Privacidade
         </h1>
         <p className="text-center text-muted-foreground mb-8 animate-fadeIn">
-          Leia atentamente nossos política de privacidade antes de utilizar nossos serviços.
+          Leia atentamente a nossa política de privacidade antes de utilizar nossos serviços.
         </p>
 
         {/* Visualizador de PDF */}
@@ -50,9 +55,11 @@ const TermosDeUsoPage = () => {
           </p>
         </div>
       </div>
-    </div>
+      </main>
+      <SiteFooter />
+    </TemaClaro>
   );
 };
 
 
-export default TermosDeUsoPage;
+export default PoliticaDePrivacidadePage;

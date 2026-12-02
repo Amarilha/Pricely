@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button"
 import { SiteHeader } from "@/components/site/site-header"
 import { SiteFooter } from "@/components/site/site-footer"
 import { TemaClaro } from "@/components/site/tema-claro"
+import { AdsBanner } from "@/components/ads-banner"
 
 export const metadata: Metadata = {
   title: "Nexprice | Quanto cobrar pelo seu serviço, com o imposto certo",
@@ -103,6 +104,8 @@ export default function HomePage() {
             ))}
           </ol>
         </section>
+
+        <AdsBanner dataAdSlot="8323063714" className="container mx-auto mb-16 max-w-5xl px-4" />
 
         <section className="container mx-auto px-4 pb-24">
           <div className="mx-auto flex max-w-5xl flex-col items-start gap-6 rounded-3xl bg-foreground p-10 text-background sm:flex-row sm:items-center sm:justify-between sm:p-14">

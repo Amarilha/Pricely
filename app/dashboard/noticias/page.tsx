@@ -4,6 +4,7 @@ import { useEffect, useState } from "react"
 import Link from "next/link"
 import { ExternalLink } from "lucide-react"
 import { PageHeader } from "@/components/page-header"
+import { AdsBanner } from "@/components/ads-banner"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { apiFetch } from "@/app/src/services/estadoAuth.js"
 import { formatarData } from "@/hooks/use-orcamentos"
@@ -104,6 +105,7 @@ export default function NoticiasPage() {
           <p className="text-xs text-muted-foreground">
             Fontes: Google Notícias, Receita Federal, Contábeis, Agência Sebrae e Agência Brasil. Atualiza a cada hora. Bolsa, cripto e dicas de ações ficam de fora.
           </p>
+          <AdsBanner dataAdSlot="2794602533" />
         </>
       )}
     </div>

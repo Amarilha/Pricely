@@ -1,108 +1,72 @@
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
-import { Check, X } from "lucide-react"
+import { Check } from "lucide-react"
 import { cn } from "@/lib/utils"
 
+// Só o que o app tem hoje. Lançamento: tudo grátis, pago pelos anúncios; o plano sem anúncios vem depois (AbacatePay).
 const plans = [
   {
-    slug: "gratuito",
-    name: "Gratuito",
-    description: "Para freelancers iniciantes",
+    name: "Grátis",
+    description: "Tudo liberado durante o lançamento",
     price: "R$ 0",
-    period: "para sempre",
+    period: "com anúncios",
     features: [
-      { name: "Dashboard básico", included: true },
-      { name: "Calculadora de precificação", included: true },
-      { name: "Até 3 projetos ativos", included: true },
-      { name: "Relatórios básicos", included: true },
-      { name: "Painel de decisões", included: false },
-      { name: "Múltiplos usuários", included: false },
-      { name: "API de integração", included: false },
-      { name: "Suporte prioritário", included: false },
+      "Calculadora de preço com imposto do Simples e Fator R",
+      "Orçamento em PDF para mandar ao cliente",
+      "Perfil Financeiro: custo e preço por hora",
+      "Projetos, funil de vendas e quem está devendo",
+      "Caixa, resultado do mês e previsão de 30 dias",
+      "Decisões: semáforo de saúde e simulador",
+      "Várias empresas na mesma conta",
     ],
-    cta: "Começar Grátis",
-    popular: false,
+    cta: { texto: "Começar grátis", href: "/cadastro" },
+    destaque: true,
   },
   {
-    slug: "profissional",
-    name: "Profissional",
-    description: "Para freelancers em crescimento",
-    price: "R$ 49",
-    period: "por mês",
-    features: [
-      { name: "Dashboard completo", included: true },
-      { name: "Calculadora avançada", included: true },
-      { name: "Projetos ilimitados", included: true },
-      { name: "Relatórios detalhados", included: true },
-      { name: "Painel de decisões", included: true },
-      { name: "Múltiplos usuários", included: false },
-      { name: "API de integração", included: false },
-      { name: "Suporte prioritário", included: true },
-    ],
-    cta: "Assinar Agora",
-    popular: true,
-  },
-  {
-    slug: "empresarial",
-    name: "Empresarial",
-    description: "Para agências e equipes",
-    price: "R$ 99",
-    period: "por mês",
-    features: [
-      { name: "Dashboard completo", included: true },
-      { name: "Calculadora avançada", included: true },
-      { name: "Projetos ilimitados", included: true },
-      { name: "Relatórios detalhados", included: true },
-      { name: "Painel de decisões e caixa", included: true },
-      { name: "Múltiplos usuários", included: true },
-      { name: "API de integração", included: true },
-      { name: "Suporte VIP", included: true },
-    ],
-    cta: "Fale com Vendas",
-    popular: false,
+    name: "Pro",
+    description: "Para quem não quer anúncio no caminho",
+    price: "Em breve",
+    period: "",
+    features: ["Tudo do plano Grátis", "Sem anúncios", "Suporte por e-mail", "Novidades antes de todo mundo"],
+    cta: null,
+    destaque: false,
   },
 ]
 
 export function PricingPlans() {
   return (
-    <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-5xl mx-auto">
-      {plans.map((plan, index) => (
-        <Card key={index} className={cn("flex flex-col", plan.popular && "border-primary shadow-lg")}>
-          {plan.popular && (
-            <div className="bg-primary text-primary-foreground text-center py-1 text-sm font-medium">Mais Popular</div>
-          )}
-          <CardHeader>
-            <CardTitle>{plan.name}</CardTitle>
+    <div className="mx-auto grid max-w-4xl grid-cols-1 gap-6 md:grid-cols-2">
+      {plans.map((plan) => (
+        <Card key={plan.name} className={cn("flex flex-col rounded-3xl", plan.destaque && "ring-2 ring-primary")}>
+          <CardHeader className="p-8 pb-4">
+            <CardTitle className="text-2xl tracking-tight">{plan.name}</CardTitle>
             <CardDescription>{plan.description}</CardDescription>
-            <div className="mt-4">
-              <span className="text-3xl font-bold">{plan.price}</span>
-              <span className="text-muted-foreground ml-1">{plan.period}</span>
-            </div>
+            <p className="pt-4">
+              <span className="text-4xl font-semibold tracking-tight">{plan.price}</span>
+              {plan.period && <span className="ml-2 text-muted-foreground">{plan.period}</span>}
+            </p>
           </CardHeader>
-          <CardContent className="flex-1">
+          <CardContent className="flex-1 px-8">
             <ul className="space-y-3">
-              {plan.features.map((feature, i) => (
-                <li key={i} className="flex items-center gap-2">
-                  {feature.included ? (
-                    <Check className="h-4 w-4 text-green-500" />
-                  ) : (
-                    <X className="h-4 w-4 text-muted-foreground" />
-                  )}
-                  <span className={cn(!feature.included && "text-muted-foreground")}>{feature.name}</span>
+              {plan.features.map((f) => (
+                <li key={f} className="flex items-start gap-3 text-sm">
+                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-green-500" />
+                  {f}
                 </li>
               ))}
             </ul>
           </CardContent>
-          <CardFooter>
-            <Link href={`/pagamento/${plan.slug}`} className="w-full">
-              <Button
-                className={cn("w-full", plan.popular && "bg-primary hover:bg-primary/90")}
-                variant={plan.popular ? "default" : "outline"}
-              >
-                {plan.cta}
+          <CardFooter className="p-8 pt-4">
+            {plan.cta ? (
+              <Button asChild size="lg" className="w-full rounded-full">
+                <Link href={plan.cta.href}>{plan.cta.texto}</Link>
               </Button>
-            </Link>
+            ) : (
+              <Button size="lg" variant="secondary" className="w-full rounded-full" disabled>
+                Em breve
+              </Button>
+            )}
           </CardFooter>
         </Card>
       ))}

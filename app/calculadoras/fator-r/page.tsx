@@ -1,4 +1,5 @@
 import type { Metadata } from "next"
+import { AdsBanner } from "@/components/ads-banner"
 import { Cabecalho, CalcFatorR, Convite, Texto } from "@/components/calculadoras/calculadoras"
 
 export const metadata: Metadata = {
@@ -16,6 +17,7 @@ export default function FatorRPage() {
       />
       <CalcFatorR />
       <Convite texto="No Nexprice o Fator R entra sozinho no preço de cada orçamento, e você manda o PDF para o cliente." />
+      <AdsBanner dataAdSlot="4982584506" />
       <Texto>
         <h2>O que é o Fator R?</h2>
         <p>

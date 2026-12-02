@@ -81,7 +81,7 @@ const AdsBanner = ({
     <div 
       className={`ads-container ${className}`} 
       ref={adContainerRef}
-      key={`ad-${dataAdSlot}-${Date.now()}`}
+      // Sem key variável: um key com Date.now() recriava o container a cada render e apagava o anúncio já carregado.
     />
   );
 };

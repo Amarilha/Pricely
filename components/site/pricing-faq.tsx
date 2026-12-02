@@ -1,35 +1,30 @@
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion"
 
+// Respostas fiéis ao que existe hoje (antes falavam de teste de 14 dias, PayPal e planos que não existem).
 const faqs = [
   {
-    question: "Posso mudar de plano a qualquer momento?",
-    answer:
-      "Sim, você pode fazer upgrade ou downgrade do seu plano a qualquer momento. As mudanças entram em vigor imediatamente e o valor é ajustado proporcionalmente ao período restante da sua assinatura.",
+    question: "É grátis mesmo?",
+    answer: "Sim. Durante o lançamento todas as funções estão liberadas, sem cartão de crédito. O serviço se paga com anúncios exibidos nas páginas.",
   },
   {
-    question: "Existe um período de teste?",
-    answer:
-      "Sim, oferecemos um período de teste de 14 dias para os planos Profissional e Empresarial. Durante esse período, você pode testar todas as funcionalidades sem compromisso.",
+    question: "Por que tem anúncios?",
+    answer: "São eles que mantêm o Nexprice gratuito. Quem preferir sem anúncios vai poder assinar o plano Pro quando ele for lançado.",
   },
   {
-    question: "Como funciona o plano Gratuito?",
-    answer:
-      "O plano Gratuito é realmente gratuito para sempre, sem necessidade de cartão de crédito. Ele inclui as funcionalidades básicas para que você possa gerenciar até 3 projetos simultaneamente.",
+    question: "Quando sai o plano Pro e quanto vai custar?",
+    answer: "Ainda não tem data nem preço definidos. Quem tiver conta será avisado antes, e nada muda no plano grátis sem aviso.",
   },
   {
-    question: "Quais formas de pagamento são aceitas?",
-    answer:
-      "Aceitamos cartões de crédito (Visa, Mastercard, American Express), PayPal e, para planos anuais, também aceitamos transferência bancária.",
+    question: "Preciso entender de finanças para usar?",
+    answer: "Não. O Perfil Financeiro faz 8 perguntas simples e calcula o resto: custo por hora, preço ideal, imposto do Simples e quanto você precisa vender no mês.",
   },
   {
-    question: "Posso cancelar a qualquer momento?",
-    answer:
-      "Sim, você pode cancelar sua assinatura a qualquer momento. Não há taxas de cancelamento ou contratos de longo prazo. Após o cancelamento, você terá acesso ao plano até o final do período pago.",
+    question: "O cálculo de imposto substitui o meu contador?",
+    answer: "Não. O Nexprice usa as tabelas do Simples Nacional para estimar o imposto no preço, mas o anexo certo depende do CNAE da empresa. Confirme com o seu contador.",
   },
   {
-    question: "O que acontece com meus dados se eu cancelar?",
-    answer:
-      "Seus dados ficam disponíveis por 30 dias após o cancelamento. Após esse período, eles são arquivados e podem ser restaurados caso você reative sua conta. Após 90 dias, os dados são permanentemente excluídos.",
+    question: "Quem vê os meus dados?",
+    answer: "Só a sua conta. Você pode apagar orçamentos e empresas quando quiser. Veja os detalhes na Política de Privacidade.",
   },
 ]
 
@@ -38,7 +33,7 @@ export function PricingFAQ() {
     <div className="max-w-3xl mx-auto mt-20">
       <div className="text-center mb-8">
         <h2 className="text-2xl font-bold mb-2">Perguntas Frequentes</h2>
-        <p className="text-muted-foreground">Tire suas dúvidas sobre os planos e funcionalidades da Nexprice</p>
+        <p className="text-muted-foreground">O que você precisa saber antes de começar</p>
       </div>
 
       <Accordion type="single" collapsible className="w-full">

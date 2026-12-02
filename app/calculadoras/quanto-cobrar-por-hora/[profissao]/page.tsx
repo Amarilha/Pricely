@@ -1,6 +1,7 @@
 import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound } from "next/navigation"
+import { AdsBanner } from "@/components/ads-banner"
 import { Cabecalho, CalcPrecoHora, Convite, Texto } from "@/components/calculadoras/calculadoras"
 import { PROFISSOES } from "../../profissoes"
 
@@ -34,6 +35,7 @@ export default async function PrecoHoraPage({ params }: Props) {
       />
       <CalcPrecoHora profissao={p} />
       <Convite texto="Achou o seu preço? No Nexprice ele vira orçamento em PDF em um minuto, e você acompanha quem aprovou e quem pagou." />
+      <AdsBanner dataAdSlot="4982584506" />
       <Texto>
         <h2>Como a conta é feita</h2>
         <p>

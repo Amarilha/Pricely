@@ -1,12 +1,13 @@
 import type { Metadata } from "next"
 import { SiteHeader } from "@/components/site/site-header"
 import { SiteFooter } from "@/components/site/site-footer"
+import { TemaClaro } from "@/components/site/tema-claro"
 import { PaymentForm } from "@/components/site/payment-form"
 
+// Os mesmos planos da página de Planos: grátis no lançamento; o Pro ainda não tem preço.
 const plans = [
-  { slug: "gratuito", name: "Gratuito", price: "R$ 0", period: "para sempre" },
-  { slug: "profissional", name: "Profissional", price: "R$ 49", period: "por mês" },
-  { slug: "empresarial", name: "Empresarial", price: "R$ 99", period: "por mês" },
+  { slug: "gratuito", name: "Grátis", price: "R$ 0", period: "com anúncios" },
+  { slug: "pro", name: "Pro", price: "Em breve", period: "" },
 ]
 
 export async function generateMetadata({ params }: { params: Promise<{ plan: string }> }): Promise<Metadata> {
@@ -24,18 +25,18 @@ export default async function PagamentoPlanPage({ params }: { params: Promise<{ 
 
   if (!plan) {
     return (
-      <div className="min-h-screen flex flex-col">
+      <TemaClaro>
         <SiteHeader />
         <main className="flex-1 flex items-center justify-center">
           <p className="text-xl">Plano não encontrado.</p>
         </main>
         <SiteFooter />
-      </div>
+      </TemaClaro>
     )
   }
 
   return (
-    <div className="min-h-screen flex flex-col">
+    <TemaClaro>
       <SiteHeader />
       <main className="flex-1">
         <div className="container max-w-md mx-auto py-16 px-4">
@@ -52,6 +53,6 @@ export default async function PagamentoPlanPage({ params }: { params: Promise<{ 
         </div>
       </main>
       <SiteFooter />
-    </div>
+    </TemaClaro>
   )
 }

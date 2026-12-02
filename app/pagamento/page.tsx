@@ -1,6 +1,7 @@
 import type { Metadata } from "next"
 import { SiteHeader } from "@/components/site/site-header"
 import { SiteFooter } from "@/components/site/site-footer"
+import { TemaClaro } from "@/components/site/tema-claro"
 import { PaymentForm } from "@/components/site/payment-form"
 
 export const metadata: Metadata = {
@@ -10,7 +11,7 @@ export const metadata: Metadata = {
 
 export default function PagamentoPage() {
   return (
-    <div className="min-h-screen flex flex-col">
+    <TemaClaro>
       <SiteHeader />
       <main className="flex-1">
         <div className="container max-w-md mx-auto py-16 px-4">
@@ -22,6 +23,6 @@ export default function PagamentoPage() {
         </div>
       </main>
       <SiteFooter />
-    </div>
+    </TemaClaro>
   )
 }

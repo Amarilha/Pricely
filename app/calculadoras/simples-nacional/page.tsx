@@ -1,4 +1,5 @@
 import type { Metadata } from "next"
+import { AdsBanner } from "@/components/ads-banner"
 import { Cabecalho, CalcSimples, Convite, Texto } from "@/components/calculadoras/calculadoras"
 
 export const metadata: Metadata = {
@@ -16,6 +17,7 @@ export default function SimplesNacionalPage() {
       />
       <CalcSimples />
       <Convite texto="O Nexprice põe essa alíquota no preço de cada orçamento: o imposto nunca sai do seu lucro." />
+      <AdsBanner dataAdSlot="4982584506" />
       <Texto>
         <h2>Como a alíquota efetiva é calculada?</h2>
         <p>
